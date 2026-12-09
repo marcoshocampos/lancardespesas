@@ -125,7 +125,7 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 **A suíte de banco, `npm run test:banco`, não foi rodada nesta branch:** as credenciais do banco
 de teste deixaram de funcionar (o Neon recusa a autenticação), e é preciso atualizar
 `DATABASE_URL_TESTE` no `.env` antes. O total **esperado** é **300**, os 229 de cima mais os 71
-```
+testes de banco, que não mudaram nesta branch — esperado, não observado.
 
 Os 71 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em cinco
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (8),
