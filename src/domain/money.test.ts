@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatarBRL, reaisParaCentavos } from './money';
+import { formatarBRL, formatarValorDoCampo, lerColagem, normalizarDigitacao, reaisParaCentavos } from './money';
 
 describe('reaisParaCentavos', () => {
   it('converte o formato brasileiro com milhar e decimal', () => {
@@ -51,5 +51,91 @@ describe('formatarBRL', () => {
 
   it('sobrevive a ida e volta', () => {
     expect(reaisParaCentavos(formatarBRL(47425))).toBe(47425);
+  });
+});
+
+describe('formatarValorDoCampo', () => {
+  it('formata como o campo mostra, sem o simbolo da moeda', () => {
+    expect(formatarValorDoCampo(102551)).toBe('1.025,51');
+    expect(formatarValorDoCampo(-5000)).toBe('-50,00');
+    expect(formatarValorDoCampo(0)).toBe('0,00');
+  });
+});
+
+describe('normalizarDigitacao', () => {
+  // Cada linha e o texto que o campo tem DEPOIS da tecla, e o que ele passa a mostrar.
+  it('preenche os centavos pela direita, como app de banco', () => {
+    expect(normalizarDigitacao('1', false)).toBe('0,01');
+    expect(normalizarDigitacao('0,012', false)).toBe('0,12');
+    expect(normalizarDigitacao('0,123', false)).toBe('1,23');
+    expect(normalizarDigitacao('1,234', false)).toBe('12,34');
+    expect(normalizarDigitacao('12,345', false)).toBe('123,45');
+    expect(normalizarDigitacao('123,456', false)).toBe('1.234,56');
+  });
+
+  it('chega a 50,00 digitando 5 0 0 0', () => {
+    expect(normalizarDigitacao('5', false)).toBe('0,05');
+    expect(normalizarDigitacao('0,050', false)).toBe('0,50');
+    expect(normalizarDigitacao('0,500', false)).toBe('5,00');
+    expect(normalizarDigitacao('5,000', false)).toBe('50,00');
+  });
+
+  it('apaga o ultimo digito com o Backspace', () => {
+    expect(normalizarDigitacao('50,0', false)).toBe('5,00');
+  });
+
+  it('deixa o campo vazio quando nao sobra digito', () => {
+    expect(normalizarDigitacao('', false)).toBe('');
+    expect(normalizarDigitacao('0,0', false)).toBe('');
+    expect(normalizarDigitacao('0', false)).toBe('');
+  });
+
+  it('ignora virgula, ponto e letras digitados', () => {
+    expect(normalizarDigitacao('50,00,', false)).toBe('50,00');
+    expect(normalizarDigitacao('0,05.', false)).toBe('0,05');
+    expect(normalizarDigitacao('0,05a', false)).toBe('0,05');
+  });
+
+  it('ignora digitos alem do limite de nove', () => {
+    expect(normalizarDigitacao('9.999.999,991', false)).toBe('9.999.999,99');
+  });
+
+  it('inverte o sinal com um "-" e desfaz com dois, quando aceita negativo', () => {
+    expect(normalizarDigitacao('50,00-', true)).toBe('-50,00');
+    expect(normalizarDigitacao('-50,00-', true)).toBe('50,00');
+    expect(normalizarDigitacao('50,00', true)).toBe('50,00');
+  });
+
+  it('guarda o "-" sozinho, esperando os digitos de um estorno', () => {
+    expect(normalizarDigitacao('-', true)).toBe('-');
+    expect(normalizarDigitacao('-5', true)).toBe('-0,05');
+    expect(normalizarDigitacao('-0,0', true)).toBe('-');
+  });
+
+  it('ignora o "-" quando o campo nao aceita negativo', () => {
+    expect(normalizarDigitacao('50,00-', false)).toBe('50,00');
+    expect(normalizarDigitacao('-', false)).toBe('');
+  });
+});
+
+describe('lerColagem', () => {
+  it('le o valor colado pelo leitor de sempre, e nao pela regra dos digitos', () => {
+    expect(lerColagem('1.025,51', false)).toBe('1.025,51');
+    expect(lerColagem('R$ 65', false)).toBe('65,00');
+    expect(lerColagem('-100,00', true)).toBe('-100,00');
+  });
+
+  it('recusa o que o leitor recusa, como o ponto ambiguo', () => {
+    expect(lerColagem('1.234', true)).toBeNull();
+    expect(lerColagem('abc', true)).toBeNull();
+  });
+
+  it('recusa negativo onde ele nao vale', () => {
+    expect(lerColagem('-100,00', false)).toBeNull();
+  });
+
+  it('recusa o que passa do limite de digitos do campo', () => {
+    expect(lerColagem('10.000.000,00', true)).toBeNull();
+    expect(lerColagem('9.999.999,99', true)).toBe('9.999.999,99');
   });
 });
