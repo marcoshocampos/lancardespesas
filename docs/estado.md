@@ -115,12 +115,16 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 229 passando e 71 pulados.** Com banco, `npm run test:banco`, são **300
-passando e nenhum pulado**. Saída literal dos dois:
+**`npm test` hoje: 229 passando e 71 pulados.** Saída literal:
 
 ```
-  Test Files  16 passed | 5 skipped (21)        Test Files  21 passed (21)
-      Tests  229 passed | 71 skipped (300)          Tests  300 passed (300)
+ Test Files  16 passed | 5 skipped (21)
+      Tests  229 passed | 71 skipped (300)
+```
+
+**A suíte de banco, `npm run test:banco`, não foi rodada nesta branch:** as credenciais do banco
+de teste deixaram de funcionar (o Neon recusa a autenticação), e é preciso atualizar
+`DATABASE_URL_TESTE` no `.env` antes. O total **esperado** é **300**, os 229 de cima mais os 71
 ```
 
 Os 71 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em cinco

@@ -49,7 +49,7 @@ mexendo no mesmo mês; sobrescrita silenciosa seria o pior bug possível aqui.
 **A documentação registra as decisões, não só o estado.**
 [`docs/decisoes.md`](docs/decisoes.md) existe para as escolhas que parecem melhoráveis e não
 são — cada uma com o motivo e o que acontece se alguém a desfizer. A seção *armadilhas* de
-[`docs/arquitetura.md`](docs/arquitetura.md) tem 24 entradas, cada uma com o sintoma concreto
+[`docs/arquitetura.md`](docs/arquitetura.md) tem 26 entradas, cada uma com o sintoma concreto
 que ela custou.
 
 | Documento | Para quê |
