@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CampoValor } from '@/components/ui/campo-valor';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -152,14 +153,12 @@ function FormularioRecorrente({
         <Label htmlFor={`${idBase}-valor`} className={CLASSE_ROTULO}>
           Valor por mês
         </Label>
-        <Input
+        <CampoValor
           id={`${idBase}-valor`}
           name="valor"
           required
-          inputMode="decimal"
-          placeholder="0,00"
-          className="text-right tabular-nums"
-          defaultValue={recorrente ? formatarBRL(recorrente.valorCentavos).replace('R$ ', '') : ''}
+          permitirNegativo={false}
+          valorInicial={recorrente ? recorrente.valorCentavos : null}
         />
       </div>
 

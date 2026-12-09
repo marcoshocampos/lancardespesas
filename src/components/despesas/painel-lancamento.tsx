@@ -9,6 +9,7 @@ import {
   type TransitionStartFunction,
 } from 'react';
 import { Button } from '@/components/ui/button';
+import { CampoValor } from '@/components/ui/campo-valor';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -559,14 +560,12 @@ function Formulario({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="campo-valor">Valor</Label>
-            <Input
+            <CampoValor
               id="campo-valor"
               name="valor"
               required
-              inputMode="decimal"
-              placeholder="0,00"
-              defaultValue={editando ? formatarBRL(editando.linha.lancamentoValorCentavos).replace('R$ ', '') : ''}
-              className="text-right tabular-nums"
+              permitirNegativo
+              valorInicial={editando ? editando.linha.lancamentoValorCentavos : null}
             />
           </div>
         </div>
