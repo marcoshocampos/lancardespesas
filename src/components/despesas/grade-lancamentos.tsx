@@ -10,6 +10,7 @@ import type { FaturaTravada } from '@/domain/trava';
 import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { BotaoFlutuanteNovo, ID_BOTAO_FLUTUANTE } from './botao-flutuante-novo';
 import { ChipsConta } from './chips-conta';
+import { useConferidos } from './conferidos';
 import { ID_BOTAO_NOVO_LANCAMENTO, PainelLancamento, type ModoPainel } from './painel-lancamento';
 import { SecaoPessoa } from './secao-pessoa';
 
@@ -52,7 +53,7 @@ type Props = {
   hoje: string;
 };
 
-const CABECALHOS = ['Data da compra', 'Descrição', 'Categoria', 'Parc.', 'Valor', 'Ações'];
+const CABECALHOS = ['Conferido', 'Data da compra', 'Descrição', 'Categoria', 'Parc.', 'Valor', 'Ações'];
 
 // Constante literal: nao ha colisao possivel com um membroId de verdade, que e
 // sempre cuid(). E a chave de agrupamento para todo lancamento de escopo
@@ -117,6 +118,8 @@ export function GradeLancamentos({
   hoje,
 }: Props) {
   const [estado, setEstado] = useState<ModoPainel | null>(null);
+  // So visual: marca o que ja foi conferido contra o extrato. Ver `conferidos.ts`.
+  const { conferidos, alternar: alternarConferido } = useConferidos(competencia);
 
   const abrirCriacao = () => setEstado({ modo: 'criar' });
 
@@ -161,9 +164,9 @@ export function GradeLancamentos({
               {CABECALHOS.map((c) => (
                 <th
                   key={c}
-                  className={`whitespace-nowrap px-3 py-2 font-medium ${c === 'Valor' || c === 'Ações' ? 'text-right' : 'text-left'}`}
+                  className={`whitespace-nowrap px-3 py-2 font-medium ${c === 'Valor' || c === 'Ações' ? 'text-right' : 'text-left'} ${c === 'Conferido' ? 'w-8 pr-0' : ''}`}
                 >
-                  {c}
+                  {c === 'Conferido' ? <span className="sr-only">{c}</span> : c}
                 </th>
               ))}
             </tr>
@@ -189,6 +192,8 @@ export function GradeLancamentos({
                 travadas={travadas}
                 categorias={categorias}
                 destaque={destaque}
+                conferidos={conferidos}
+                onAlternarConferido={alternarConferido}
                 onEditar={(linha) => setEstado({ modo: 'editar', linha })}
               />
             );
