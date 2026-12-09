@@ -101,7 +101,8 @@ ponto **inverte o sinal**, no lançamento (estornos, seção 7) e na conferênci
 credor); na recorrente ele é ignorado, porque o servidor já recusa valor menor ou igual a zero.
 **Colar** não segue a regra dos dígitos: o texto passa por `reaisParaCentavos`, e `R$ 65` entra
 como `65,00`. Se o leitor recusar o texto, como `1.234`, que pode ser mil ou um real e vinte e
-três, a colagem é ignorada e o campo fica como estava. O envio não muda: o servidor recebe o
+três, a colagem é ignorada e o campo fica como estava — o mesmo vale para sinal negativo onde ele
+não vale (recorrente) e para valor acima de nove dígitos. O envio não muda: o servidor recebe o
 texto formatado, `50,00` ou `-50,00`.
 
 ### Editar parte de um parcelado

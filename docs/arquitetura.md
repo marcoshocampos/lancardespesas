@@ -38,7 +38,7 @@ Funções puras. Argumentos entram, valor sai. **Nada de Prisma, `fetch`, `Date.
 
 | Módulo | O que garante | Interface |
 |---|---|---|
-| `money.ts` | Dinheiro é inteiro em centavos, e entrada ambígua é recusada | `Centavos`, `reaisParaCentavos`, `formatarBRL` |
+| `money.ts` | Dinheiro é inteiro em centavos, e entrada ambígua é recusada | `Centavos`, `reaisParaCentavos`, `formatarBRL`, `MAXIMO_DE_DIGITOS`, `formatarValorDoCampo`, `normalizarDigitacao`, `lerColagem` |
 | `data.ts` | Data sem fuso, como string `AAAA-MM-DD` | `DataISO`, `partesDaData`, `ultimoDiaDoMes`, `diaClampeado` |
 | `competencia.ts` | Em qual fatura um lançamento cai | `Competencia`, `competenciaDeCartao`, `competenciaDeContaExterna`, `competenciaDeDataISO`, `avancarCompetencia`, `competenciaBaseDaFatura`, `compararCompetencias`, `formatarCompetencia` |
 | `parcelamento.ts` | A soma das parcelas é exatamente o total; com faixa, gera só as parcelas dela | `OrigemValor`, `EntradaParcelamento`, `ParcelaGerada`, `gerarParcelas(entrada, faixa?)` |
@@ -308,8 +308,9 @@ Rotas do App Router e as fronteiras com o mundo.
     nenhuma outra API dinâmica, então sem essa linha o `next build` prerenderizaria a rota —
     lendo o banco de **produção** na hora de compilar e servindo a lista congelada
 - `api/auth/[...nextauth]/` — os handlers do Auth.js
-- `competencia-atual.ts` — **a única fronteira de fuso horário do sistema.** Converte "hoje"
-  para competência no fuso de São Paulo. Nenhum outro lugar deve chamar `new Date()` para
+- `competencia-atual.ts` — **a única fronteira de fuso horário do sistema.** Exporta `dataDeHoje()` (a data de
+  hoje no fuso de São Paulo, que a página do Despesas passa ao painel como data inicial) e
+  `competenciaAtual()` (a mesma data convertida em competência). Nenhum outro lugar deve chamar `new Date()` para
   descobrir o mês corrente.
 - `globals.css` — **a definição dos tokens**, e o único arquivo onde cor literal é legítima.
   Importa o Tailwind com `@import "tailwindcss" source("../")`, escopo que não é cosmético:

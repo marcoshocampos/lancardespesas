@@ -115,16 +115,16 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 229 passando e 71 pulados.** Saída literal:
+**`npm test` hoje: 232 passando e 71 pulados.** Saída literal:
 
 ```
  Test Files  16 passed | 5 skipped (21)
-      Tests  229 passed | 71 skipped (300)
+      Tests  232 passed | 71 skipped (303)
 ```
 
 **A suíte de banco, `npm run test:banco`, não foi rodada nesta branch:** as credenciais do banco
 de teste deixaram de funcionar (o Neon recusa a autenticação), e é preciso atualizar
-`DATABASE_URL_TESTE` no `.env` antes. O total **esperado** é **300**, os 229 de cima mais os 71
+`DATABASE_URL_TESTE` no `.env` antes. O total **esperado** é **303**, os 232 de cima mais os 71
 testes de banco, que não mudaram nesta branch — esperado, não observado.
 
 Os 71 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em cinco
@@ -269,8 +269,8 @@ Em série, os mesmos 130 passam. O `--no-file-parallelism` está assado no runne
 
 ### 1. ~~A conferência visual~~ — **feita**
 
-Os quatorze passos de [`verificacao-visual.md`](verificacao-visual.md) foram conferidos pelo
-usuário em 2026-10-12, incluindo a prova de paridade contra a planilha. **Era a dívida mais
+Os passos de [`verificacao-visual.md`](verificacao-visual.md) que existiam então (1 a 13) foram
+conferidos pelo usuário em 2026-10-12, incluindo a prova de paridade contra a planilha. **Era a dívida mais
 antiga do projeto**, aberta desde setembro, e o que a destravou foi o login em produção passar
 a funcionar — nenhum agente consegue entrar, então ela nunca dependeu de trabalho, só de
 acesso.
@@ -381,7 +381,8 @@ lançamento ou em qualquer consulta que filtre por `ativa`/`arquivada`/`ativo`.
 
 ## Antes de usar de verdade
 
-1. **Fazer a conferência visual** pelo [roteiro](verificacao-visual.md), quatorze passos. É o
+1. **Fazer a conferência visual** pelo [roteiro](verificacao-visual.md). Os passos 1 a 13 já foram
+   conferidos; **falta o Passo 14 (Melhorias da tela)**, criado depois. É o
    que separa "está bonito" de afirmação verificável, e **agora é possível** — até o login
    funcionar, ninguém conseguia passar da primeira tela
 2. **Escolher as cores dos membros** em `/configuracoes` → Pessoas (Passo 5 do roteiro)
