@@ -13,7 +13,12 @@ const FORA_DO_FORMATO = /[^\d,.-]/g;
  * de extrato) nao pode virar silenciosamente um valor 100x maior.
  */
 export function reaisParaCentavos(texto: string): Centavos {
-  const limpo = texto.trim().replace(FORA_DO_FORMATO, '');
+  // O extrato cola o menos como U+2212 ou o travessao U+2013; sem esta troca o
+  // FORA_DO_FORMATO os descartaria e o valor viraria positivo em silencio.
+  const limpo = texto
+    .trim()
+    .replace(/[−–]/g, '-')
+    .replace(FORA_DO_FORMATO, '');
   if (limpo === '' || limpo === '-') throw new Error(`Valor invalido: ${texto}`);
 
   const negativo = limpo.startsWith('-');
@@ -96,6 +101,7 @@ export function lerColagem(texto: string, permitirNegativo: boolean): string | n
     return null;
   }
   if (centavos < 0 && !permitirNegativo) return null;
-  if (String(Math.abs(centavos)).length > MAXIMO_DE_DIGITOS) return null;
+  // Comparacao numerica: String() escreve 1e21 em diante em notacao exponencial.
+  if (Math.abs(centavos) >= 10 ** MAXIMO_DE_DIGITOS) return null;
   return formatarValorDoCampo(centavos);
 }

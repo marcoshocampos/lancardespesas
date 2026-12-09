@@ -146,8 +146,8 @@ export function ConferenciaFatura({
               Valor do extrato
             </Label>
             {/* `key` obriga o campo a reler o valor gravado depois de salvar:
-                o campo e nao-controlado, e sem a troca de chave o
-                `defaultValue` fica preso no valor antigo. */}
+                o `useState` do `CampoValor` le o valor inicial so na montagem,
+                e sem a troca de chave ele ficaria preso no valor antigo. */}
             <CampoValor
               key={valorReal ?? 'vazio'}
               id={idCampo}

@@ -138,4 +138,20 @@ describe('lerColagem', () => {
     expect(lerColagem('10.000.000,00', true)).toBeNull();
     expect(lerColagem('9.999.999,99', true)).toBe('9.999.999,99');
   });
+
+  it('trata o menos unicode colado de extrato como o sinal negativo', () => {
+    expect(lerColagem('−100,00', true)).toBe('-100,00');
+    expect(lerColagem('−100,00', false)).toBeNull();
+  });
+
+  it('recusa numero enorme que o JavaScript escreve em notacao exponencial', () => {
+    expect(lerColagem('99999999999999999999', true)).toBeNull();
+  });
+});
+
+describe('reaisParaCentavos com sinal unicode', () => {
+  it('aceita o sinal de menos U+2212 e o travessao U+2013 como "-"', () => {
+    expect(reaisParaCentavos('−100,00')).toBe(-10000);
+    expect(reaisParaCentavos('–100,00')).toBe(-10000);
+  });
 });
