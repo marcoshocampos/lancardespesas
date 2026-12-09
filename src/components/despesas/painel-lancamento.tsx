@@ -171,6 +171,8 @@ type FormularioProps = {
   competencia: string;
   /** Faturas travadas perto da tela, de todas as contas. */
   travadas: readonly FaturaTravada[];
+  /** A data de hoje em Sao Paulo, do servidor: e a Data da compra inicial ao lancar. */
+  hoje: string;
   /** Levantados para `PainelLancamento`: o `Sheet` precisa saber se ha uma
    * gravacao em voo para recusar fechar por Esc, clique fora ou o X, o que
    * fica fora do alcance deste componente. (achado 1 da revisao de bc54df3) */
@@ -195,6 +197,7 @@ function Formulario({
   membros,
   competencia,
   travadas,
+  hoje,
   pendente,
   iniciar,
   onFechar,
@@ -273,7 +276,7 @@ function Formulario({
   // mudanca — os proprios campos continuam nao controlados (defaultValue),
   // comportamento 2: um re-render vindo do `revalidatePath` do server action
   // nao apaga o que a pessoa digitou.
-  const [dataCompra, setDataCompra] = useState(editando?.linha.dataCompra ?? '');
+  const [dataCompra, setDataCompra] = useState(editando?.linha.dataCompra ?? hoje);
   const [contaId, setContaId] = useState(editando?.linha.contaId ?? contasOferecidas[0]?.id ?? '');
 
   // A Fatura: comeca no mes da tela. Na edicao, o mes da tela e o da linha.
@@ -547,13 +550,13 @@ function Formulario({
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor="campo-data-compra">Data</Label>
+            <Label htmlFor="campo-data-compra">Data da compra</Label>
             <Input
               id="campo-data-compra"
               name="dataCompra"
               type="date"
               required
-              defaultValue={editando?.linha.dataCompra ?? ''}
+              defaultValue={editando?.linha.dataCompra ?? hoje}
               disabled={soValor}
               onChange={(evento) => setDataCompra(evento.target.value)}
             />
@@ -776,6 +779,8 @@ type Props = {
   competencia: string;
   /** Faturas travadas perto da tela, de todas as contas. */
   travadas: readonly FaturaTravada[];
+  /** A data de hoje em Sao Paulo, do servidor: e a Data da compra inicial ao lancar. */
+  hoje: string;
   onFechar: () => void;
 };
 
@@ -796,6 +801,7 @@ export function PainelLancamento({
   membros,
   competencia,
   travadas,
+  hoje,
   onFechar,
 }: Props) {
   const [pendente, iniciar] = useTransition();
@@ -861,6 +867,7 @@ export function PainelLancamento({
             membros={membros}
             competencia={competencia}
             travadas={travadas}
+            hoje={hoje}
             pendente={pendente}
             iniciar={iniciar}
             onFechar={onFechar}
