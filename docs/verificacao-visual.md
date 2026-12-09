@@ -255,3 +255,24 @@ que tenha parcela em novembro e em dezembro, ao menos duas parcelas depois de de
       com *"O total fica em …: as parcelas depois da … estão em outro lançamento."* abaixo dele —
       dezembro em diante virou outro lançamento no passo da descrição. Salve mudando só a
       descrição: novembro muda, e dezembro em diante continua uma linha só em cada mês.
+
+## Passo 14 — Melhorias da tela
+
+Feito na branch `melhorias-da-tela`, antes do merge. Lance um valor de teste e exclua-o depois.
+
+- [ ] O cabeçalho da coluna de data da grade e o rótulo do campo no painel dizem **Data da
+      compra**.
+- [ ] **Novo lançamento** abre com a data de **hoje**. Editar um lançamento abre com a data
+      gravada.
+- [ ] No campo *Valor* do painel, digite `5` `0` `0` `0`: mostra `50,00`. Backspace: `5,00`.
+      Digite `-`: `-5,00`, e um segundo `-` volta a `5,00`.
+- [ ] Cole `R$ 65`: o campo mostra `65,00`. Cole `1.234`: o campo **não muda**.
+- [ ] Salve um lançamento de teste e confira o valor na grade. Exclua-o depois.
+- [ ] Na **recorrente**, o campo *Valor por mês* se digita do mesmo jeito, e o `-` **não faz
+      nada**.
+- [ ] Na **conferência da fatura**, no Resumo, o valor do extrato se digita do mesmo jeito.
+- [ ] Marque a caixinha de uma linha da grade: a linha fica apagada, com a descrição e o valor
+      riscados, e o **subtotal da seção não muda**.
+- [ ] Recarregue a página: a marca **continua**.
+- [ ] Edite a descrição dessa linha, em **Todas**: a marca **continua**.
+- [ ] Desmarque a caixinha: a linha volta ao normal.

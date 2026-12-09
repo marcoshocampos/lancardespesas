@@ -823,3 +823,40 @@ continua sendo o comportamento de sempre.
 **A comparação percorre as chaves de `camposGravaveis`**, e não uma lista escrita à mão. Campo
 novo que a tela passe a gravar entra nela sem ninguém lembrar; com a lista, um campo esquecido
 faria a edição dele virar "nada mudou" e ser descartada em silêncio.
+
+## A marca de conferido fica no navegador, e não no banco
+
+**Onde:** `src/components/despesas/conferidos.ts` e a caixinha de `secao-pessoa.tsx`.
+
+**Decisão do usuário, 2026-12-06.** O pedido foi explícito: *"é apenas para, enquanto estamos
+conferindo o extrato, irmos riscando o que já foi lançado"* — nada de fluxo novo. E o casal
+lança na mesma mesa (ver *A tela de resolução de conflito não será construída*), então a marca
+que cada navegador guarda basta.
+
+**A alternativa descartada é guardar no banco**, compartilhada entre os dois. Custaria uma
+coluna, uma action e o lock otimista do invariante 7, tudo para algo que não muda número
+nenhum: subtotal, Resumo e conferência da fatura ignoram a marca. Se um dia os dois precisarem
+ver as mesmas marcas em máquinas diferentes, é essa a forma, e ela cabe sem mexer no resto.
+
+**Não acrescente "limpar tudo".** Também foi descartado pelo usuário: desmarcar é clicar de
+novo. A marca é do lançamento e do número da parcela, e não do id da parcela, porque editar no
+lugar regera as parcelas com ids novos.
+
+## O campo de valor lê os dígitos, e a colagem passa pelo leitor
+
+**Onde:** `normalizarDigitacao` e `lerColagem`, em `src/domain/money.ts`, e
+`src/components/ui/campo-valor.tsx`.
+
+**Decisão do usuário, 2026-12-06.** O valor se digita como em app de banco: os dígitos entram
+pela direita, sem nunca digitar vírgula. A regra deriva o valor **dos dígitos do texto inteiro**
+a cada mudança, e não das teclas apertadas — assim funciona igual em teclado físico, teclado de
+celular e edição no meio do texto.
+
+**Colar não segue essa regra, e não deve.** Pela regra dos dígitos, `R$ 65` colado viraria
+`0,65`. O texto colado passa por `reaisParaCentavos`, o leitor que já existia, e `1.025,51`,
+`R$ 65` e `-100,00` entram certos. **O ambíguo continua recusado:** `1.234` pode ser mil ou um
+real e vinte e três, e a colagem é então ignorada, com o campo como estava. Um valor colado de
+um extrato não pode virar, em silêncio, algo cem vezes maior ou menor — é a razão do leitor
+(armadilha 5 de [`arquitetura.md`](arquitetura.md)).
+
+**Não "simplifique" mandando a colagem pela regra dos dígitos** para ter um caminho só.

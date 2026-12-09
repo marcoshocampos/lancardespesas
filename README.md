@@ -59,7 +59,7 @@ que ela custou.
 | [docs/arquitetura.md](docs/arquitetura.md) | Onde cada coisa mora, e as armadilhas conhecidas |
 | [docs/regras-de-negocio.md](docs/regras-de-negocio.md) | Comportamento detalhado e casos de borda |
 | [docs/verificacao-visual.md](docs/verificacao-visual.md) | O roteiro da conferência tela a tela |
-| [docs/specs/](docs/specs/) | Os designs: o sistema, a camada visual e a busca |
+| [docs/specs/](docs/specs/) | Os designs: o sistema, a camada visual, a busca, a trava por parcela e as melhorias da tela |
 | [CLAUDE.md](CLAUDE.md) | Orientação para sessões de IA que trabalhem no código |
 
 ## Rodando
@@ -69,7 +69,7 @@ npm install
 npm test
 ```
 
-São 207 testes em cerca de um segundo, **sem banco e sem rede**.
+São 229 testes em cerca de um segundo, **sem banco e sem rede**.
 
 Para subir a aplicação é preciso um `.env` na raiz, a partir do
 [`.env.example`](.env.example), com a conexão do Postgres e as credenciais do Google.
@@ -82,7 +82,7 @@ npm run dev
 npm run test:banco
 ```
 
-Roda os 278, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
+Roda os 300, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
 criada só para isso — **a suíte apaga todo lançamento que encontra**. O runner se recusa a
 rodar se essa variável faltar ou se apontar para o mesmo endpoint da `DATABASE_URL`.
 

@@ -196,6 +196,7 @@ de um componente de servidor viver dentro de um de cliente sem virar prop serial
 | `painel-lancamento.tsx` | **sim** | Criar **e** editar no mesmo painel, com o campo **Fatura**, o aviso da data, *Começa na parcela*, o alcance e a frase da trava |
 | `controle-alcance.tsx` | **sim** | O controle segmentado *só esta / esta e as seguintes / todas*, com a razão escrita quando um alcance está desabilitado; serve ao painel e à exclusão |
 | `alcance-da-linha.ts` | não | Quais alcances uma linha admite e por quê, a partir das travadas da janela; puro, sem estado |
+| `conferidos.ts` | não | A marca de conferido da grade: chave por lançamento e número da parcela, serialização pura com teste ao lado, e o hook `useConferidos`, que lê e grava o `localStorage` por `useSyncExternalStore` |
 | `dialogo-exclusao.tsx` | **sim** | A confirmação de exclusão, desenhada — não o `window.confirm` do navegador — com o alcance e o texto do que sai |
 | `barra-busca.tsx` | não | A busca: um formulário GET para o próprio Despesas, com `q` |
 | `resultados-busca.tsx` | não | Os resultados de todos os meses, um por **lançamento**, no lugar da grade |
@@ -272,6 +273,10 @@ Morou em `configuracoes/` até ganhar destino na barra, logo depois de Despesas.
 `alert-dialog`, `badge`, `button`, `input`, `label`, `select`, `sheet`, `sonner`, `switch`.
 São geradas pelo shadcn e revestidas com os tokens da casa. **Não escreva cor literal aqui** —
 o `select.tsx` é o que carrega a armadilha 11.
+
+| Componente | Cliente? | Papel |
+|---|---|---|
+| `campo-valor.tsx` | **sim** | **Nosso, não do shadcn.** O campo de dinheiro com a vírgula de app de banco, usado pelo painel, pela recorrente e pela conferência da fatura. Controlado, porque reescreve o texto a cada tecla; a regra mora em `src/domain/money.ts` (`normalizarDigitacao`, `lerColagem`) e o componente só a liga ao campo |
 
 **Componente não calcula.** Se você sentir vontade de somar algo aqui, a conta pertence ao
 domínio — foi assim que `agrupamento.ts` nasceu.
@@ -682,3 +687,15 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     dezembro aberto, editar um parcelado que também tinha parcela em novembro travado respondia
     *"Esse mês já está fechado"*. Parcela que a operação não alcança não é lida nem escrita, e
     por isso não pode barrar nada.
+
+26. **`localStorage` só por `useSyncExternalStore`, com `getServerSnapshot` nulo.** Ler o
+    `localStorage` na renderização faz o HTML do cliente divergir do servidor, que não o
+    conhece — o mesmo erro de hidratação da armadilha 22. E `useState` com um `useEffect` que lê
+    e chama `setState` cai no lint do `eslint-plugin-react-hooks` 7, que recusa `setState`
+    dentro de efeito.
+
+    O caminho é `useSyncExternalStore` com `getServerSnapshot` devolvendo `null`: o servidor e a
+    hidratação veem "nenhuma marca", e o React troca pelas de verdade logo depois. É como
+    `useConferidos`, em `despesas/conferidos.ts`, foi escrito, e a mesma forma de `tema.tsx` com
+    o cookie. Se o navegador recusar o armazenamento, as marcas caem numa memória do módulo e
+    duram enquanto a página estiver aberta.

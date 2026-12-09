@@ -1,9 +1,20 @@
 # Estado do projeto
 
-Atualizado em 2026-11-20. Este arquivo responde "onde paramos" para quem chega agora —
+Atualizado em 2026-12-09. Este arquivo responde "onde paramos" para quem chega agora —
 inclusive uma sessão nova de agente, que não tem memória da conversa anterior.
 
 ## Onde estamos
+
+**Em 2026-12-09 as melhorias da tela estão prontas na branch `melhorias-da-tela`, sem merge na
+`main` e sem migration.** São quatro ajustes só da camada de tela: a coluna e o campo de data
+passam a se chamar *Data da compra*; lançar começa com a data de hoje (São Paulo); o campo de
+valor ganha a vírgula de app de banco, nos três lugares onde se digita dinheiro; e a grade ganha
+uma caixinha de conferido, guardada no navegador. O banco de produção não foi tocado. O desenho
+está em [`specs/2026-12-06-melhorias-da-tela-design.md`](specs/2026-12-06-melhorias-da-tela-design.md),
+e a conferência na tela, que é do usuário, no passo *Melhorias da tela* de
+[`verificacao-visual.md`](verificacao-visual.md). **O próximo design é dividir um lançamento entre
+vários terceiros**, que ficou de fora de propósito: muda o modelo e encosta no reembolso e nos
+totais do Resumo.
 
 **Em 2026-11-20 a trava por parcela entrou na `main` e foi publicada.** A migration
 `20261119120000_faixa_de_parcelas` (`Lancamento.parcelaInicial`, padrão 1, e `parcelaFinal`,
@@ -104,12 +115,12 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 207 passando e 71 pulados.** Com banco, `npm run test:banco`, são **278
+**`npm test` hoje: 229 passando e 71 pulados.** Com banco, `npm run test:banco`, são **300
 passando e nenhum pulado**. Saída literal dos dois:
 
 ```
- Test Files  15 passed | 5 skipped (20)        Test Files  20 passed (20)
-      Tests  207 passed | 71 skipped (278)          Tests  278 passed (278)
+  Test Files  16 passed | 5 skipped (21)        Test Files  21 passed (21)
+      Tests  229 passed | 71 skipped (300)          Tests  300 passed (300)
 ```
 
 Os 71 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em cinco
