@@ -5,8 +5,8 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 
 ## Onde estamos
 
-**Em 2026-12-09 as melhorias da tela estão prontas na branch `melhorias-da-tela`, sem merge na
-`main` e sem migration.** São quatro ajustes só da camada de tela: a coluna e o campo de data
+**Em 2026-12-09 as melhorias da tela entraram na `main` e foram publicadas, sem migration.**
+Falta o usuário conferi-las na tela. São quatro ajustes só da camada de tela: a coluna e o campo de data
 passam a se chamar *Data da compra*; lançar começa com a data de hoje (São Paulo); o campo de
 valor ganha a vírgula de app de banco, nos três lugares onde se digita dinheiro; e a grade ganha
 uma caixinha de conferido, guardada no navegador. O banco de produção não foi tocado. O desenho
