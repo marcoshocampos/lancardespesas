@@ -271,3 +271,95 @@ describe('calcularResumo, reembolso de terceiro', () => {
     ).toThrow('Rateio nao fecha com o valor da parcela');
   });
 });
+
+describe('calcularResumo, total com o a receber', () => {
+  // O que cada pessoa paga no mes: o que cabe a ela mais o que ela vai receber
+  // de terceiros. Ver a spec 2026-12-09-total-secoes-e-terceiro-design.md, 3.1.
+  const pessoalDeNick = { contaId: C6, escopo: 'PESSOAL' as const, membroId: NICK };
+
+  it('soma o a receber ao que cabe a pessoa, conta por conta', () => {
+    const resumo = calcularResumo(
+      [
+        { ...pessoalDeNick, valorCentavos: 30000 },
+        { ...pessoalDeNick, valorCentavos: 21000, ehReembolso: true },
+      ],
+      MEMBROS,
+      CONTAS,
+    );
+    expect(resumo.totalComReembolso[NICK]?.[C6]).toBe(51000);
+    expect(resumo.totalComReembolso[NICK]?.[EXTERNA]).toBe(0);
+    expect(resumo.totalComReembolso[NICK]?.[COLUNA_TOTAL]).toBe(51000);
+    expect(resumo.totalComReembolso[NARDY]?.[COLUNA_TOTAL]).toBe(0);
+  });
+
+  it('divide o reembolso de conjunto pelas cotas', () => {
+    const resumo = calcularResumo(
+      [
+        {
+          contaId: C6,
+          escopo: 'CONJUNTO',
+          valorCentavos: 10101,
+          ehReembolso: true,
+          cotas: [
+            { membroId: NARDY, valorCentavos: 5050 },
+            { membroId: NICK, valorCentavos: 5051 },
+          ],
+        },
+      ],
+      MEMBROS,
+      CONTAS,
+    );
+    expect(resumo.totalComReembolso[NARDY]?.[C6]).toBe(5050);
+    expect(resumo.totalComReembolso[NICK]?.[C6]).toBe(5051);
+  });
+
+  it('sem reembolso, e igual ao que cabe a pessoa', () => {
+    const resumo = calcularResumo(PARCELAS_DO_MES, MEMBROS, CONTAS);
+    for (const membroId of MEMBROS) {
+      for (const coluna of [...CONTAS, COLUNA_TOTAL]) {
+        expect(resumo.totalComReembolso[membroId]?.[coluna]).toBe(resumo.totalGeral[membroId]?.[coluna]);
+      }
+    }
+  });
+
+  it('fecha com o somado em cada coluna', () => {
+    const resumo = calcularResumo(
+      [
+        { ...pessoalDeNick, valorCentavos: 30000 },
+        { ...pessoalDeNick, valorCentavos: 21000, ehReembolso: true },
+        { contaId: EXTERNA, escopo: 'PESSOAL', membroId: NARDY, valorCentavos: 10000 },
+        {
+          contaId: EXTERNA,
+          escopo: 'CONJUNTO',
+          valorCentavos: 10101,
+          ehReembolso: true,
+          cotas: [
+            { membroId: NARDY, valorCentavos: 5050 },
+            { membroId: NICK, valorCentavos: 5051 },
+          ],
+        },
+        {
+          contaId: C6,
+          escopo: 'CONJUNTO',
+          valorCentavos: 5000,
+          cotas: [
+            { membroId: NARDY, valorCentavos: 2500 },
+            { membroId: NICK, valorCentavos: 2500 },
+          ],
+        },
+      ],
+      MEMBROS,
+      CONTAS,
+    );
+    for (const coluna of [...CONTAS, COLUNA_TOTAL]) {
+      const soma = MEMBROS.reduce((acc, m) => acc + (resumo.totalComReembolso[m]?.[coluna] ?? 0), 0);
+      expect(soma).toBe(resumo.somado[coluna]);
+    }
+  });
+
+  it('existe zerado no mes vazio', () => {
+    const resumo = calcularResumo([], MEMBROS, CONTAS);
+    expect(resumo.totalComReembolso[NARDY]?.[C6]).toBe(0);
+    expect(resumo.totalComReembolso[NICK]?.[COLUNA_TOTAL]).toBe(0);
+  });
+});

@@ -5,6 +5,18 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 
 ## Onde estamos
 
+**Em 2026-12-09 o bloco 1 (total por pessoa, seções minimizáveis e terceiro na linha) entrou
+na `main` e foi publicado, sem migration**, depois de conferido na tela pelo usuário. O cartão do Resumo e a faixa do Despesas
+passam a mostrar o que a pessoa paga no mês, com o a receber; cada seção do Despesas ganha uma
+seta que a minimiza, lembrada por cookie; e a linha de terceiro mostra o nome depois da descrição.
+Na conferência entrou um ajuste do casco: a barra lateral fica presa na tela, com o tema e o sair
+sempre à vista, e o rodapé dela não vaza mais da barra estreita abaixo de 1180px.
+O desenho está em
+[`specs/2026-12-09-total-secoes-e-terceiro-design.md`](specs/2026-12-09-total-secoes-e-terceiro-design.md),
+e o roteiro da conferência no Passo 15 de
+[`verificacao-visual.md`](verificacao-visual.md). **O próximo é o bloco 2, terceiros como
+cadastro**; a ordem dos quatro blocos está na seção 1 da spec.
+
 **Em 2026-12-09 as melhorias da tela entraram na `main` e foram publicadas, sem migration.**
 Falta o usuário conferi-las na tela. São quatro ajustes só da camada de tela: a coluna e o campo de data
 passam a se chamar *Data da compra*; lançar começa com a data de hoje (São Paulo); o campo de
@@ -12,9 +24,9 @@ valor ganha a vírgula de app de banco, nos três lugares onde se digita dinheir
 uma caixinha de conferido, guardada no navegador. O banco de produção não foi tocado. O desenho
 está em [`specs/2026-12-06-melhorias-da-tela-design.md`](specs/2026-12-06-melhorias-da-tela-design.md),
 e a conferência na tela, que é do usuário, no passo *Melhorias da tela* de
-[`verificacao-visual.md`](verificacao-visual.md). **O próximo design é dividir um lançamento entre
-vários terceiros**, que ficou de fora de propósito: muda o modelo e encosta no reembolso e nos
-totais do Resumo.
+[`verificacao-visual.md`](verificacao-visual.md). Dividir um lançamento entre vários terceiros ficou
+de fora de propósito (muda o modelo e encosta no reembolso e nos totais do Resumo): é o bloco 3 da
+ordem que está na seção 1 da spec `2026-12-09`, e o bloco 2, terceiros como cadastro, vem antes.
 
 **Em 2026-11-20 a trava por parcela entrou na `main` e foi publicada.** A migration
 `20261119120000_faixa_de_parcelas` (`Lancamento.parcelaInicial`, padrão 1, e `parcelaFinal`,
@@ -115,17 +127,16 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 232 passando e 71 pulados.** Saída literal:
+**`npm test` hoje: 255 passando e 71 pulados.** Saída literal:
 
 ```
- Test Files  16 passed | 5 skipped (21)
-      Tests  232 passed | 71 skipped (303)
+ Test Files  18 passed | 5 skipped (23)
+      Tests  255 passed | 71 skipped (326)
 ```
 
-**A suíte de banco, `npm run test:banco`, não foi rodada nesta branch:** as credenciais do banco
-de teste deixaram de funcionar (o Neon recusa a autenticação), e é preciso atualizar
-`DATABASE_URL_TESTE` no `.env` antes. O total **esperado** é **303**, os 232 de cima mais os 71
-testes de banco, que não mudaram nesta branch — esperado, não observado.
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-09**: `326 passed
+(326)`, os 255 de cima mais os 71 de banco. Ela rodou depois de a branch de teste nova do Neon ser
+esvaziada pelo procedimento da armadilha 19 de [`arquitetura.md`](arquitetura.md).
 
 Os 71 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em cinco
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (8),

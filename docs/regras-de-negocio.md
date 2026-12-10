@@ -361,6 +361,20 @@ somado = soma dos totalGeral + soma dos reembolso
 As linhas só aparecem no mês que tem reembolso. Sem reembolso as duas somas coincidem, e duas
 linhas vazias permanentes sugeririam uma lacuna que não existe.
 
+Logo abaixo das *A receber por* ficam as linhas **Total de ‹pessoa›**: `Cabe a` mais `A receber
+por`, o que a pessoa paga no mês, já que ela desembolsa agora e só depois recebe do terceiro.
+Valem a mesma regra, só no mês com reembolso. Com elas a soma por pessoa volta a fechar com o
+`Somado`, e a identidade ganha uma segunda forma:
+
+```
+somado = soma dos totalComReembolso
+```
+
+O cartão da pessoa no Resumo e a faixa do Despesas mostram esse Total como número grande. No
+cartão, a conta da linha de baixo ganha *+ R$ X a receber* quando o valor não é zero; sem
+reembolso o cartão fica como era. `Cabe a`, `Metade`, `Conjunto` e os gráficos continuam sem
+reembolso.
+
 ### Parcelado
 
 **Ser reembolso é do lançamento; ter sido devolvido é da parcela.** Um reembolso parcelado é
@@ -597,3 +611,26 @@ o extrato. É **só visual**:
 - Desmarcar é clicar de novo. **Não há "limpar tudo".**
 - Navegador que recusa armazenamento (janela anônima, cota cheia): as marcas valem enquanto a
   página estiver aberta e somem ao recarregar, sem erro.
+
+---
+
+## 15. Seções da grade e terceiro na linha
+
+Cada seção do Despesas (Nardy, Nick e Conjunto) tem uma seta ao lado do nome, e o cabeçalho
+inteiro é o botão que minimiza ou abre.
+
+- **Minimizada, o cabeçalho fica**, com a faixa de cor, o nome, a contagem e o subtotal. Somem
+  só as linhas.
+- **Vale para todos os meses** e continua ao recarregar, até a pessoa abrir de novo. Fica num
+  cookie, lido pelo servidor, e cada navegador tem a sua escolha. A grade lê o cookie na hora, e não só o valor que a
+  página trouxe, então Voltar e Avançar do navegador mantêm a escolha. Ver [`decisoes.md`](decisoes.md).
+- **Quem chega pela busca a uma linha de seção minimizada encontra a seção aberta**, enquanto o
+  `?destaque=` estiver na URL. A escolha guardada não muda: trocar de mês solta o destaque e a
+  seção volta a ficar minimizada.
+- Lançar numa seção minimizada não a abre; a contagem e o subtotal mudam. Filtro por conta e
+  busca não interferem.
+
+**Terceiro na linha.** O lançamento de reembolso com o nome do devedor preenchido mostra o nome
+depois da descrição, como `presente 03/10 - Fulana`, com o selo *a receber* ao lado. É só
+exibição: a descrição gravada não muda, a linha conferida risca o nome junto, e a descrição longa
+continua quebrando em duas linhas, sem reticências. Sem nome, a linha fica como era.

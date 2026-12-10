@@ -28,7 +28,7 @@ import { Identidade } from '@/components/casco/identidade';
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-full">
-      <Suspense fallback={<div className="w-56 shrink-0 border-r border-borda" />}>
+      <Suspense fallback={<div className="w-56 shrink-0 border-r border-borda max-[1179px]:w-16" />}>
         <BarraLateral>
           <Identidade />
         </BarraLateral>

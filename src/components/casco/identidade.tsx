@@ -18,7 +18,9 @@ export async function Identidade() {
   const inicial = nome.charAt(0).toUpperCase();
 
   return (
-    <div className="flex items-center gap-2 p-3" title={nome}>
+    // Abaixo de 1180px a barra tem 64px, e inicial, espaco e botao lado a lado
+    // pediam 96: o sair vazava para fora da barra. Ali eles empilham.
+    <div className="flex items-center gap-2 p-3 max-[1179px]:flex-col max-[1179px]:px-2" title={nome}>
       <span
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-superficie-alta text-sm font-medium text-tinta"
         aria-hidden="true"

@@ -201,6 +201,11 @@ e Configurações não têm esse filtro, então não há o que preservar.
 No rodapé, nome e avatar de quem está logado, e **sair** — que hoje não existe em lugar nenhum do
 sistema.
 
+*Ajuste de 2026-12-09:* a barra passou a ficar presa na altura da tela enquanto a página rola, com
+o rodapé sempre à vista. Antes ela crescia com a página, e o tema e o sair só apareciam no fim de
+um mês comprido. Abaixo de 1180px o rodapé empilha a inicial e o sair, que lado a lado não cabiam
+nos 64px da barra estreita.
+
 ### 5.2 Faixa de competência
 
 O mês em tipo grande, com `‹` e `›` de cada lado, e os totais do mês à direita: total de cada

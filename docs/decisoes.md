@@ -860,3 +860,39 @@ um extrato não pode virar, em silêncio, algo cem vezes maior ou menor — é a
 (armadilha 5 de [`arquitetura.md`](arquitetura.md)).
 
 **Não "simplifique" mandando a colagem pela regra dos dígitos** para ter um caminho só.
+
+## O cartão de cada pessoa mostra o que ela paga no mês, com o a receber
+
+**Onde:** `totalComReembolso` em `src/domain/totais.ts`, e os três lugares que o mostram: o cartão
+do Resumo, a matriz (linhas *Total de ‹pessoa›*) e a faixa do Despesas.
+
+**Decisão do usuário, 2026-12-09.** A pessoa paga o lançamento de terceiro agora e só depois
+recebe, então o número grande do cartão é `Cabe a` mais `A receber`, com a parcela a receber na
+linha de baixo quando não é zero. Sem isso o Resumo dizia à Nardy um valor menor do que o que
+saiu da conta dela.
+
+**Alternativa descartada:** manter o *Cabe a* no cartão e só acrescentar a linha na matriz. O
+cartão e a faixa do Despesas mostrariam o que a pessoa gasta, e a matriz outro número, no mesmo
+mês.
+
+*Cabe a*, *Metade*, *Conjunto* e os gráficos **continuam sem reembolso**: respondem quanto o casal
+gastou. Não "corrija" esses para somar o a receber.
+
+## As seções minimizadas ficam num cookie, e não no `localStorage`
+
+**Onde:** `src/components/despesas/secoes-minimizadas.ts`, lido por `despesas/page.tsx` e, no cliente, por
+`useSyncExternalStore` em `grade-lancamentos.tsx`.
+
+**Decisão do usuário, 2026-12-09.** O servidor lê o cookie, e a página já chega com a seção
+fechada. Com `localStorage`, que só se lê depois que a página monta (armadilha 26 de
+[`arquitetura.md`](arquitetura.md)), a seção do Nick, com trinta linhas, abriria e fecharia a cada
+carregamento. É o mesmo arranjo do tema claro e escuro: a página
+passa o valor lido só como snapshot do servidor, e o cliente lê o cookie na hora — um estado
+nascido da prop ficaria velho no Voltar do navegador (armadilha 27 de [`arquitetura.md`](arquitetura.md)).
+
+O valor guarda as chaves das seções separadas por **ponto**, e não vírgula, que não é caractere
+válido em valor de cookie (RFC 6265). Chave sem seção não casa com nada; pedaço malformado é
+descartado.
+
+**Alternativa descartada:** `localStorage`, como a marca de conferido. Lá o custo é uma caixinha
+que tica meio segundo depois; aqui seria um salto de layout.

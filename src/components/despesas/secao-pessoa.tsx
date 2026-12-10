@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Pencil } from 'lucide-react';
+import { ChevronDown, Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Grupo } from '@/domain/agrupamento';
@@ -10,6 +10,7 @@ import type { FaturaTravada } from '@/domain/trava';
 import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { chaveDoConferido } from './conferidos';
 import { DialogoExclusao } from './dialogo-exclusao';
+import { descricaoDaLinha } from './descricao-da-linha';
 import { idBotaoEditar } from './painel-lancamento';
 
 type Categoria = { id: string; nome: string; cor: string };
@@ -34,6 +35,9 @@ type Props = {
   /** Marcas de conferido do mes (`conferidos.ts`). So visuais: nenhum numero muda. */
   conferidos: ReadonlySet<string>;
   onAlternarConferido: (chave: string) => void;
+  /** Minimizada: o cabecalho fica, as linhas somem. Ver `secoes-minimizadas.ts`. */
+  minimizada: boolean;
+  onAlternarMinimizada: () => void;
   /** Abre o painel de edicao (`painel-lancamento.tsx`) para esta linha. */
   onEditar: (linha: LinhaGrade) => void;
 };
@@ -117,6 +121,7 @@ function LinhaDaSecao({
   onEditar,
 }: LinhaProps) {
   const ref = useRef<HTMLTableRowElement>(null);
+  const descricao = descricaoDaLinha(linha);
 
   // Uma vez, ao abrir: quem chega da busca precisa achar a linha sem procurar
   // de novo. `block: 'center'` deixa contexto acima e abaixo. O realce fica
@@ -140,7 +145,7 @@ function LinhaDaSecao({
           type="checkbox"
           checked={conferida}
           onChange={onAlternarConferido}
-          aria-label={`Conferido: ${linha.descricao}`}
+          aria-label={`Conferido: ${descricao}`}
           className="size-4 cursor-pointer align-middle accent-acento"
         />
       </td>
@@ -149,7 +154,7 @@ function LinhaDaSecao({
       </td>
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={conferida ? 'text-tinta-apagada line-through' : 'text-tinta'}>{linha.descricao}</span>
+          <span className={conferida ? 'text-tinta-apagada line-through' : 'text-tinta'}>{descricao}</span>
           {linha.ehReembolso && (
             <Badge variant="secondary" className="bg-atencao-fundo text-atencao">
               a receber
@@ -198,6 +203,8 @@ export function SecaoPessoa({
   destaque,
   conferidos,
   onAlternarConferido,
+  minimizada,
+  onAlternarMinimizada,
   onEditar,
 }: Props) {
   const vazia = grupo.quantidade === 0;
@@ -205,8 +212,19 @@ export function SecaoPessoa({
   return (
     <tbody className="border-b border-borda last:border-0">
       <tr className="bg-superficie-alta">
-        <th scope="rowgroup" colSpan={colSpan} className="px-3 py-2 text-left align-middle font-normal">
-          <div className="flex items-center gap-3">
+        <th scope="rowgroup" colSpan={colSpan} className="p-0 text-left align-middle font-normal">
+          {/* O cabecalho inteiro e o alvo, e nao so a seta, que e pequena.
+              `aria-expanded` diz ao leitor de tela se as linhas estao a vista. */}
+          <button
+            type="button"
+            onClick={onAlternarMinimizada}
+            aria-expanded={!minimizada}
+            className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left hover:bg-realce focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-acento"
+          >
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-4 shrink-0 text-tinta-fraca transition-transform ${minimizada ? '-rotate-90' : ''}`}
+            />
             <FaixaCor cores={cores} />
             <span className="text-sm font-semibold text-tinta">{titulo}</span>
             <span className={`text-xs ${vazia ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>
@@ -217,30 +235,31 @@ export function SecaoPessoa({
             >
               {formatarBRL(grupo.subtotalCentavos)}
             </span>
-          </div>
+          </button>
         </th>
       </tr>
-      {grupo.itens.map((item, indice) => {
-        const anterior = grupo.itens[indice - 1];
-        const esmaecida = anterior !== undefined && anterior.linha.dataCompra === item.linha.dataCompra;
-        const categoriaCor = categorias.find((c) => c.id === item.linha.categoriaId)?.cor;
-        const chaveConferido = chaveDoConferido(item.linha.lancamentoId, item.linha.numero);
+      {!minimizada &&
+        grupo.itens.map((item, indice) => {
+          const anterior = grupo.itens[indice - 1];
+          const esmaecida = anterior !== undefined && anterior.linha.dataCompra === item.linha.dataCompra;
+          const categoriaCor = categorias.find((c) => c.id === item.linha.categoriaId)?.cor;
+          const chaveConferido = chaveDoConferido(item.linha.lancamentoId, item.linha.numero);
 
-        return (
-          <LinhaDaSecao
-            key={item.linha.parcelaId}
-            linha={item.linha}
-            esmaecida={esmaecida}
-            categoriaCor={categoriaCor}
-            competencia={competencia}
-            travadas={travadas}
-            destacada={item.linha.lancamentoId === destaque}
-            conferida={conferidos.has(chaveConferido)}
-            onAlternarConferido={() => onAlternarConferido(chaveConferido)}
-            onEditar={onEditar}
-          />
-        );
-      })}
+          return (
+            <LinhaDaSecao
+              key={item.linha.parcelaId}
+              linha={item.linha}
+              esmaecida={esmaecida}
+              categoriaCor={categoriaCor}
+              competencia={competencia}
+              travadas={travadas}
+              destacada={item.linha.lancamentoId === destaque}
+              conferida={conferidos.has(chaveConferido)}
+              onAlternarConferido={() => onAlternarConferido(chaveConferido)}
+              onEditar={onEditar}
+            />
+          );
+        })}
     </tbody>
   );
 }

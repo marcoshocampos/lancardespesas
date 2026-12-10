@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,14 @@ import { ChipsConta } from './chips-conta';
 import { useConferidos } from './conferidos';
 import { ID_BOTAO_NOVO_LANCAMENTO, PainelLancamento, type ModoPainel } from './painel-lancamento';
 import { SecaoPessoa } from './secao-pessoa';
+import {
+  CHAVE_CONJUNTO,
+  COOKIE_SECOES_MINIMIZADAS,
+  definirMinimizada,
+  lerSecoesMinimizadas,
+  serializarSecoesMinimizadas,
+  valorDoCookie,
+} from './secoes-minimizadas';
 
 type Membro = { id: string; nome: string; cor: string };
 type Categoria = { id: string; nome: string; cor: string; arquivada: boolean };
@@ -51,14 +59,47 @@ type Props = {
   destaque?: string | undefined;
   /** A data de hoje em Sao Paulo, do servidor: e a Data da compra inicial ao lancar. */
   hoje: string;
+  /** Secoes minimizadas, lidas do cookie pela pagina. So o snapshot do servidor: no cliente, o cookie manda. */
+  minimizadasIniciais: string[];
 };
 
 const CABECALHOS = ['Conferido', 'Data da compra', 'Descrição', 'Categoria', 'Parc.', 'Valor', 'Ações'];
 
-// Constante literal: nao ha colisao possivel com um membroId de verdade, que e
-// sempre cuid(). E a chave de agrupamento para todo lancamento de escopo
-// CONJUNTO, e o fallback (que nao deveria acontecer) para PESSOAL sem membro.
-const CHAVE_CONJUNTO = 'CONJUNTO';
+/**
+ * O cookie das secoes como fonte externa, no formato do `useSyncExternalStore`
+ * — o mesmo arranjo do botao de tema (`casco/tema.tsx`).
+ *
+ * Por que nao um `useState` nascido da prop: no Voltar/Avancar o roteador do
+ * Next reaproveita os dados da pagina do cache de vai-e-volta, sem consultar o
+ * servidor, e a prop chega com o cookie de ANTES dos cliques. O cookie, esse, e
+ * lido na hora (ver a armadilha 27 de arquitetura.md).
+ */
+const assinantes = new Set<() => void>();
+
+function assinar(aoMudar: () => void): () => void {
+  assinantes.add(aoMudar);
+  return () => {
+    assinantes.delete(aoMudar);
+  };
+}
+
+function lerCookieCru(): string {
+  return valorDoCookie(document.cookie);
+}
+
+/**
+ * Grava as secoes minimizadas no cookie e avisa quem ouve. Um ano,
+ * `SameSite=Lax`, sem `Secure` — em `localhost` o navegador descartaria o
+ * cookie, e isto nao e segredo. Vazio apaga o cookie.
+ */
+function gravarSecoesMinimizadas(chaves: ReadonlySet<string>): void {
+  const valor = serializarSecoesMinimizadas(chaves);
+  document.cookie =
+    valor === ''
+      ? `${COOKIE_SECOES_MINIMIZADAS}=; path=/; max-age=0; SameSite=Lax`
+      : `${COOKIE_SECOES_MINIMIZADAS}=${valor}; path=/; max-age=31536000; SameSite=Lax`;
+  for (const aoMudar of assinantes) aoMudar();
+}
 
 function chaveDe(linha: LinhaGrade): string {
   return linha.escopo === 'CONJUNTO' ? CHAVE_CONJUNTO : (linha.membroId ?? CHAVE_CONJUNTO);
@@ -116,8 +157,21 @@ export function GradeLancamentos({
   contaSelecionada,
   destaque,
   hoje,
+  minimizadasIniciais,
 }: Props) {
   const [estado, setEstado] = useState<ModoPainel | null>(null);
+  // No cliente, o cookie; no servidor, o valor que a pagina leu — o mesmo, para
+  // a hidratacao bater. Nada de estado nascido da prop (ver acima).
+  const valorDasMinimizadas = useSyncExternalStore(assinar, lerCookieCru, () =>
+    serializarSecoesMinimizadas(minimizadasIniciais),
+  );
+  const minimizadas = useMemo<ReadonlySet<string>>(
+    () => new Set(lerSecoesMinimizadas(valorDasMinimizadas)),
+    [valorDasMinimizadas],
+  );
+  // O destaque cuja secao a pessoa minimizou de proposito — dai em diante ele
+  // nao a reabre mais. Ver `secaoDoDestaque` abaixo.
+  const [destaqueDispensado, setDestaqueDispensado] = useState<string | null>(null);
   // So visual: marca o que ja foi conferido contra o extrato. Ver `conferidos.ts`.
   const { conferidos, alternar: alternarConferido } = useConferidos(competencia);
 
@@ -155,6 +209,21 @@ export function GradeLancamentos({
       linhas.map((linha) => ({ chave: chaveDe(linha), valorCentavos: linha.valorCentavos, linha })),
       secoes.map((secao) => secao.chave),
     );
+
+    // A busca mandou mostrar uma linha (`?destaque=`): a secao dela fica aberta
+    // enquanto o destaque estiver na URL, sem mudar o que esta guardado. Trocar
+    // de mes solta o destaque e a secao volta ao guardado. Clicar na seta dessa
+    // secao dispensa o destaque e minimiza de verdade.
+    const linhaDestacada = destaque ? linhas.find((l) => l.lancamentoId === destaque) : undefined;
+    const secaoDoDestaque =
+      linhaDestacada && destaque !== destaqueDispensado ? chaveDe(linhaDestacada) : null;
+    const estaMinimizada = (chave: string) => minimizadas.has(chave) && chave !== secaoDoDestaque;
+
+    const alternarSecao = (chave: string) => {
+      if (chave === secaoDoDestaque && destaque) setDestaqueDispensado(destaque);
+      const proximas = definirMinimizada(minimizadas, chave, !estaMinimizada(chave));
+      gravarSecoesMinimizadas(proximas);
+    };
 
     return (
       <div className="overflow-x-auto">
@@ -194,6 +263,8 @@ export function GradeLancamentos({
                 destaque={destaque}
                 conferidos={conferidos}
                 onAlternarConferido={alternarConferido}
+                minimizada={estaMinimizada(secao.chave)}
+                onAlternarMinimizada={() => alternarSecao(secao.chave)}
                 onEditar={(linha) => setEstado({ modo: 'editar', linha })}
               />
             );

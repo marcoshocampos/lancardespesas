@@ -282,3 +282,34 @@ nunca uma linha real.
 - [ ] Estorno: crie um lançamento de teste com `-` e valor `50`, ou abra um negativo seu: o
       campo mostra `-50,00`, e o Backspace **mantém o sinal** (`-5,00`).
 - [ ] Exclua o lançamento de teste, **todas as parcelas**.
+
+## Passo 15 — Total, seções e terceiro
+
+Feito na branch `total-secoes-e-terceiro`, antes do merge. O `npm run dev` roda contra o banco de
+**produção**: use só o lançamento de teste deste passo, nunca uma linha real.
+
+- [ ] Crie um lançamento de teste de terceiro: ligue *terceiros* e preencha o nome. Na grade, a
+      linha mostra **"descrição - Nome"**, com o selo *a receber*.
+- [ ] No **Resumo** desse mês, o cartão da pessoa mostra a conta com **+ a receber**, e o número
+      grande é o *Cabe a* mais o *A receber*.
+- [ ] Na matriz, as linhas **Total de ‹pessoa›** aparecem abaixo das *A receber por*, e a soma
+      delas bate com o **Somado** na coluna Total.
+- [ ] A faixa do **Despesas** mostra o mesmo número do cartão.
+- [ ] Num mês **sem reembolso**: o cartão fica sem *+ a receber*, e a matriz sem as linhas *A
+      receber* e *Total de*.
+- [ ] No Despesas, clique no cabeçalho de uma seção: as linhas somem e a seta gira; o cabeçalho
+      continua com a contagem e o subtotal.
+- [ ] Recarregue a página: a seção chega **fechada**, sem aparecer aberta antes. Troque de mês:
+      continua fechada. Clique de novo: abre.
+- [ ] Com a seção do lançamento de teste minimizada, busque pela descrição dele e clique no
+      resultado: a seção aparece **aberta**, com a linha realçada. Troque de mês e volte: a seção
+      volta **fechada**. Com o `?destaque=` ainda na URL, fechar e reabrir a seção rola a página
+      de volta até a linha realçada: é esperado.
+- [ ] Minimize uma seção, abra o **Resumo** pela barra lateral e aperte **Voltar**: a seção
+      continua **fechada**. O mesmo depois de uma busca e Voltar.
+- [ ] Com **Tab**, chegue ao cabeçalho de uma seção: **Enter** ou **Espaço** alterna.
+- [ ] Role até o fim de um mês comprido: a barra lateral fica parada, e o botão de tema e o de
+      sair continuam à vista no rodapé dela.
+- [ ] Estreite a janela para uns 1100px: a barra fica só com ícones, e no rodapé o tema, a
+      inicial e o sair aparecem um embaixo do outro, todos dentro da barra.
+- [ ] Exclua o lançamento de teste, **todas as parcelas**.

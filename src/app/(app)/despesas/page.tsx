@@ -1,8 +1,10 @@
+import { cookies } from 'next/headers';
 import { FaixaCompetencia } from '@/components/casco/faixa-competencia';
 import { BarraBusca } from '@/components/despesas/barra-busca';
 import { FaixaRecorrentes } from '@/components/despesas/faixa-recorrentes';
 import { GradeLancamentos } from '@/components/despesas/grade-lancamentos';
 import { ResultadosBusca } from '@/components/despesas/resultados-busca';
+import { COOKIE_SECOES_MINIMIZADAS, lerSecoesMinimizadas } from '@/components/despesas/secoes-minimizadas';
 import { COLUNA_TOTAL, calcularResumo } from '@/domain/totais';
 import { prisma } from '@/server/db';
 import { buscarLancamentos } from '@/server/repositorios/busca';
@@ -17,6 +19,9 @@ type Props = {
 
 export default async function Despesas({ searchParams }: Props) {
   const { competencia = competenciaAtual(), conta, q, destaque } = await searchParams;
+  // As secoes que a pessoa minimizou. Lidas aqui, no servidor, para a pagina
+  // ja chegar com elas fechadas — ver `secoes-minimizadas.ts`.
+  const minimizadas = lerSecoesMinimizadas((await cookies()).get(COOKIE_SECOES_MINIMIZADAS)?.value);
   // Termo so de espacos e o mesmo que nenhum: o Despesas continua sendo o mes.
   const termo = q?.trim() ?? '';
   const buscando = termo !== '';
@@ -79,7 +84,10 @@ export default async function Despesas({ searchParams }: Props) {
       membroId: m.id,
       nome: m.nome,
       cor: m.cor,
-      centavos: resumo.totalGeral[m.id]?.[COLUNA_TOTAL] ?? 0,
+      // O mesmo numero do cartao do Resumo: o que a pessoa paga no mes, com o
+      // que ela vai receber de terceiros. Com o Cabe a, "Nardy" teria um
+      // numero aqui e outro la, no mesmo mes.
+      centavos: resumo.totalComReembolso[m.id]?.[COLUNA_TOTAL] ?? 0,
     })),
     // Pelas contas DO MES, nao pelas ativas: a fatura de um cartao aposentado
     // que ainda recebe parcela e dinheiro de verdade deste mes, e o total da
@@ -129,6 +137,7 @@ export default async function Despesas({ searchParams }: Props) {
             contaSelecionada={conta}
             destaque={destaque}
             hoje={dataDeHoje()}
+            minimizadasIniciais={minimizadas}
           />
         </>
       )}

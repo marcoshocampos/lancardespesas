@@ -33,6 +33,16 @@ export type ResumoMes = {
    * `somado` = soma dos `totalGeral` + soma dos `reembolso`.
    */
   reembolso: Record<string, LinhaMatriz>;
+  /**
+   * O que cada pessoa paga no mes: `totalGeral + reembolso`, por conta e no
+   * total. E o numero do cartao do Resumo e da faixa do Despesas.
+   *
+   * Existe porque o reembolso sai do gasto do casal mas nao sai do bolso de
+   * quem pagou: a pessoa paga agora e recebe do terceiro depois. Com ele, a
+   * identidade da planilha volta a fechar a vista:
+   * `somado` = soma dos `totalComReembolso`, coluna por coluna.
+   */
+  totalComReembolso: Record<string, LinhaMatriz>;
   somado: LinhaMatriz;
 };
 
@@ -56,7 +66,8 @@ function acumular(linha: LinhaMatriz, contaId: string, valor: Centavos): void {
  *
  * A planilha nao tinha a linha A RECEBER, e por isso nela o SOMADO fechava com a
  * soma dos TOTAL GERAL. Aqui nao fecha quando ha reembolso, e nao deveria: a
- * identidade e `somado = soma dos totalGeral + soma dos reembolso`.
+ * identidade e `somado = soma dos totalGeral + soma dos reembolso`, e por isso
+ * `somado = soma dos totalComReembolso`.
  */
 export function calcularResumo(
   parcelas: ParcelaResumo[],
@@ -121,5 +132,23 @@ export function calcularResumo(
     }
   }
 
-  return { contas: [...contaIds], pessoal, conjunto, metade, totalGeral, reembolso, somado };
+  const totalComReembolso: Record<string, LinhaMatriz> = {};
+  for (const membroId of membroIds) {
+    const linha = linhaZerada(contaIds);
+    for (const coluna of colunas) {
+      linha[coluna] = (totalGeral[membroId]?.[coluna] ?? 0) + (reembolso[membroId]?.[coluna] ?? 0);
+    }
+    totalComReembolso[membroId] = linha;
+  }
+
+  return {
+    contas: [...contaIds],
+    pessoal,
+    conjunto,
+    metade,
+    totalGeral,
+    reembolso,
+    totalComReembolso,
+    somado,
+  };
 }

@@ -48,7 +48,7 @@ Funções puras. Argumentos entram, valor sai. **Nada de Prisma, `fetch`, `Date.
 | `recorrencia.ts` | A data da recorrente e a triagem do que falta lançar, puras | `dataDaRecorrente`, `recorrentesPendentes` |
 | `busca.ts` | A busca por texto ou valor, sem acento, e o mês para onde o clique leva | `Busca`, `CandidatoDaBusca`, `normalizarTexto`, `interpretarBusca`, `correspondeABusca`, `competenciaDeDestino` |
 | `graficos.ts` | As três agregações dos gráficos, puras | `ParcelaDeGrafico`, `rankingDeCategorias`, `evolucaoMensal`, `projecao` |
-| `totais.ts` | A matriz de pessoas por contas, reproduzindo a planilha | `COLUNA_TOTAL`, `ParcelaResumo`, `LinhaMatriz`, `ResumoMes`, `calcularResumo` |
+| `totais.ts` | A matriz de pessoas por contas, reproduzindo a planilha; `totalComReembolso` é o `Cabe a` mais o `A receber` de cada pessoa, por conta e na coluna Total | `COLUNA_TOTAL`, `ParcelaResumo`, `LinhaMatriz`, `ResumoMes`, `calcularResumo` |
 | `conferencia.ts` | O somado contra o valor real do extrato | `SituacaoConferencia`, `Conferencia`, `conferir` |
 | `agrupamento.ts` | Agrupa e soma por chave, para a tela não precisar contar | `ItemAgrupavel`, `Grupo`, `agrupar` |
 | `fixtures/mes-de-referencia.ts` | Mês inventado para os testes de total, com conjunto ímpar | `PARCELAS_DO_MES` |
@@ -172,9 +172,9 @@ React. Sem I/O próprio: recebem dados por prop e chamam actions.
 
 | Componente | Cliente? | Papel |
 |---|---|---|
-| `barra-lateral.tsx` | **sim** | Destinos, destaque do atual, e o `?competencia=` carregado de uma tela para a outra |
+| `barra-lateral.tsx` | **sim** | Destinos, destaque do atual, e o `?competencia=` carregado de uma tela para a outra. Fica presa na altura da tela (armadilha 28) |
 | `faixa-competencia.tsx` | não | O mês em tipo grande, setas de mês, e os totais do mês por membro e por fatura |
-| `identidade.tsx` | não | Quem está logado, no rodapé da barra, e o botão de sair |
+| `identidade.tsx` | não | Quem está logado, no rodapé da barra, e o botão de sair. Abaixo de 1180px a inicial e o sair empilham |
 | `tema.tsx` | **sim** | O botão de tema, no rodapé: sistema → claro → escuro |
 | `tema-compartilhado.ts` | — | Nome do cookie e tipo, partilhados com o `layout.tsx` de servidor |
 
@@ -192,11 +192,13 @@ de um componente de servidor viver dentro de um de cliente sem virar prop serial
 |---|---|---|
 | `chips-conta.tsx` | não | Filtro por conta, no topo da grade |
 | `grade-lancamentos.tsx` | **sim** | A grade do mês, uma linha por **parcela**; abre o painel e guarda os dois estados vazios |
-| `secao-pessoa.tsx` | **sim** | Um grupo da grade: cabeçalho com a cor do membro, as linhas, e o subtotal |
+| `secao-pessoa.tsx` | **sim** | Um grupo da grade: cabeçalho-botão com a seta (`aria-expanded`), a cor do membro e o subtotal; as linhas, que somem quando minimizada, com o nome do terceiro depois da descrição |
 | `painel-lancamento.tsx` | **sim** | Criar **e** editar no mesmo painel, com o campo **Fatura**, o aviso da data, *Começa na parcela*, o alcance e a frase da trava |
 | `controle-alcance.tsx` | **sim** | O controle segmentado *só esta / esta e as seguintes / todas*, com a razão escrita quando um alcance está desabilitado; serve ao painel e à exclusão |
 | `alcance-da-linha.ts` | não | Quais alcances uma linha admite e por quê, a partir das travadas da janela; puro, sem estado |
 | `conferidos.ts` | não | A marca de conferido da grade: chave por lançamento e número da parcela, serialização pura com teste ao lado, e o hook `useConferidos`, que lê e grava o `localStorage` por `useSyncExternalStore` |
+| `secoes-minimizadas.ts` | não | As seções minimizadas da grade: nome do cookie, chave `CONJUNTO`, achar o valor no `document.cookie`, ler, alternar e serializar com ponto como separador; puro, sem `'use client'` porque o servidor e o cliente leem o mesmo nome, com teste ao lado |
+| `descricao-da-linha.ts` | não | O texto da descrição na grade: `descricao - Nome` para reembolso com devedor preenchido; só exibição, puro, com teste ao lado |
 | `dialogo-exclusao.tsx` | **sim** | A confirmação de exclusão, desenhada — não o `window.confirm` do navegador — com o alcance e o texto do que sai |
 | `barra-busca.tsx` | não | A busca: um formulário GET para o próprio Despesas, com `q` |
 | `resultados-busca.tsx` | não | Os resultados de todos os meses, um por **lançamento**, no lugar da grade |
@@ -572,7 +574,8 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     vem de `calcularResumo`, sobre `ParcelaResumo`; a lista vem de
     `carregarReembolsosDaCompetencia`, uma consulta própria. Os dois números **têm** que bater,
     e nada no código garante isso — o filtro é o mesmo (`statusReembolso != null` e
-    `PARCELA_VISIVEL`) em dois lugares.
+    `PARCELA_VISIVEL`) em dois lugares. As linhas *Total de ‹pessoa›* da mesma banda saem de
+    `calcularResumo` como a *A receber*, então seguem o lado da matriz.
 
     Mexeu num, confira o outro. Foi medido uma vez contra os dados reais: setembro deu
     R$ 54,00 nos dois.
@@ -700,3 +703,23 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     `useConferidos`, em `despesas/conferidos.ts`, foi escrito, e a mesma forma de `tema.tsx` com
     o cookie. Se o navegador recusar o armazenamento, as marcas caem numa memória do módulo e
     duram enquanto a página estiver aberta.
+
+27. **Estado inicial vindo de prop do servidor fica congelado no cache de vai-e-volta do
+    roteador do Next.** No Voltar e no Avançar o roteador reaproveita os dados da página, sem
+    consultar o servidor, e a prop chega com o valor de antes dos cliques. Um `useState(() =>
+    prop)` nasce velho: as seções minimizadas voltavam abertas, e o clique seguinte regravava o
+    cookie a partir do conjunto velho, perdendo a escolha.
+
+    O que o cliente grava (um cookie) se lê por `useSyncExternalStore`, como `tema.tsx` faz, com
+    a prop só como snapshot do servidor, para a hidratação bater. É o caso de
+    `grade-lancamentos.tsx`.
+
+28. **A barra lateral só fica presa na tela com `self-start`.** Ela é `sticky top-0 h-dvh`, para
+    que o tema e o sair fiquem à vista em qualquer ponto da rolagem. O layout do casco é um flex
+    em linha, e flex estica os filhos até a altura do mais alto: sem o `self-start`, a barra
+    cresce até a altura da página, o sticky não tem para onde grudar, e o rodapé volta a aparecer
+    só no fim de um mês comprido. Quem rola, quando a janela é baixa, é a lista de destinos
+    (`min-h-0 overflow-y-auto` no `nav`), e não a barra inteira.
+
+    Na barra estreita, de 64px, abaixo de 1180px, o rodapé empilha a inicial e o sair. Lado a
+    lado eles pediam 96px, e o sair vazava para fora da barra.

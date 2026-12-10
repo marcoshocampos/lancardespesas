@@ -33,13 +33,15 @@ const CLASSE_CARTAO = 'rounded-caixa border border-borda bg-superficie px-5 py-4
  * `region`, entao o grupo se alcanca pelo rotor sem heading nenhum. E o que
  * esta no cartao nao e uma secao de conteudo, e um rotulo grudado num numero:
  * como `span`, o cartao inteiro e lido de uma vez — "Nardy, R$ 474,25,
- * R$ 423,75 proprio mais R$ 50,50 da metade". Como heading, a navegacao por
- * H entrega "Nardy" e deixa o numero para tras.
+ * R$ 423,75 proprio mais R$ 50,50 da metade". No mes com reembolso, a leitura
+ * termina com "mais R$ X a receber". Como heading, a navegacao por H entrega
+ * "Nardy" e deixa o numero para tras.
  */
 function CartaoMembro({ membro, resumo }: { membro: Membro; resumo: ResumoMes }) {
-  const total = resumo.totalGeral[membro.id]?.[COLUNA_TOTAL] ?? 0;
+  const total = resumo.totalComReembolso[membro.id]?.[COLUNA_TOTAL] ?? 0;
   const proprio = resumo.pessoal[membro.id]?.[COLUNA_TOTAL] ?? 0;
   const metade = resumo.metade[membro.id]?.[COLUNA_TOTAL] ?? 0;
+  const aReceber = resumo.reembolso[membro.id]?.[COLUNA_TOTAL] ?? 0;
 
   return (
     <div className={CLASSE_CARTAO}>
@@ -56,6 +58,9 @@ function CartaoMembro({ membro, resumo }: { membro: Membro; resumo: ResumoMes })
       </p>
       <p className="mt-1 text-right text-xs text-tinta-fraca">
         {formatarBRL(proprio)} próprio + {formatarBRL(metade)} da metade
+        {/* So no mes com reembolso: sem ele o total e o proprio Cabe a, e a
+            parcela "+ R$ 0,00 a receber" seria ruido. */}
+        {aReceber !== 0 ? <> + {formatarBRL(aReceber)} a receber</> : null}
       </p>
     </div>
   );
@@ -86,8 +91,9 @@ function CartaoFatura({
 }
 
 /**
- * Os tres numeros que alguem abre o Resumo para ver: o total de cada membro
- * e a fatura de cada conta de cartao, com a situacao contra o extrato.
+ * Os tres numeros que alguem abre o Resumo para ver: o total que cada membro
+ * paga no mes (o Cabe a mais o a receber) e a fatura de cada conta de cartao,
+ * com a situacao contra o extrato.
  *
  * Tudo lido do `ResumoMes` que a pagina ja monta com `calcularResumo`, mais
  * `conferir` do dominio — nao ha soma nem segunda fonte de verdade aqui. Os

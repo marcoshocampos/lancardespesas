@@ -71,7 +71,12 @@ export function BarraLateral({ children }: { children: ReactNode }) {
   const competencia = searchParams.get('competencia');
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-borda bg-superficie max-[1179px]:w-16">
+    // `sticky top-0 h-dvh`: a barra acompanha a rolagem e fica sempre na altura
+    // da tela, com o tema e o sair a vista. Sem isso ela crescia junto com a
+    // pagina, e o rodape so aparecia rolando ate o fim de um mes comprido.
+    // `self-start` impede o flex do layout de esticar a barra ate a altura do
+    // conteudo, o que anularia o sticky.
+    <aside className="sticky top-0 flex h-dvh w-56 shrink-0 flex-col self-start border-r border-borda bg-superficie max-[1179px]:w-16">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-borda px-4 max-[1179px]:justify-center max-[1179px]:px-2">
         <span
           className="flex size-7 shrink-0 items-center justify-center rounded-campo bg-acento text-sm font-semibold text-superficie"
@@ -82,7 +87,9 @@ export function BarraLateral({ children }: { children: ReactNode }) {
         <span className={`${CLASSE_ROTULO} text-sm font-semibold text-tinta`}>Despesas</span>
       </div>
 
-      <nav aria-label="Navegação principal" className="p-3">
+      {/* `min-h-0 overflow-y-auto`: numa janela baixa quem rola sao os
+          destinos, e o rodape com o tema e o sair continua a vista. */}
+      <nav aria-label="Navegação principal" className="min-h-0 overflow-y-auto p-3">
         <ul className="flex flex-col gap-1">
           {DESTINOS.map((destino) => {
             const ativo = destino.rota ? ehDestinoAtual(pathname, destino.rota) : false;
@@ -119,7 +126,7 @@ export function BarraLateral({ children }: { children: ReactNode }) {
           controle, e a identidade e informacao mais o sair. Juntar os dois na
           mesma linha punha "trocar tema" ao lado de "encerrar sessao". */}
       <div className="mt-auto shrink-0 border-t border-borda">
-        <div className="flex justify-end px-3 pt-2">
+        <div className="flex justify-end px-3 pt-2 max-[1179px]:justify-center max-[1179px]:px-2">
           <BotaoTema />
         </div>
         {children}
