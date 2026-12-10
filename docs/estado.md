@@ -1,9 +1,20 @@
 # Estado do projeto
 
-Atualizado em 2026-11-20. Este arquivo responde "onde paramos" para quem chega agora —
+Atualizado em 2026-12-09. Este arquivo responde "onde paramos" para quem chega agora —
 inclusive uma sessão nova de agente, que não tem memória da conversa anterior.
 
 ## Onde estamos
+
+**Em 2026-12-09 as melhorias da tela entraram na `main` e foram publicadas, sem migration.**
+Falta o usuário conferi-las na tela. São quatro ajustes só da camada de tela: a coluna e o campo de data
+passam a se chamar *Data da compra*; lançar começa com a data de hoje (São Paulo); o campo de
+valor ganha a vírgula de app de banco, nos três lugares onde se digita dinheiro; e a grade ganha
+uma caixinha de conferido, guardada no navegador. O banco de produção não foi tocado. O desenho
+está em [`specs/2026-12-06-melhorias-da-tela-design.md`](specs/2026-12-06-melhorias-da-tela-design.md),
+e a conferência na tela, que é do usuário, no passo *Melhorias da tela* de
+[`verificacao-visual.md`](verificacao-visual.md). **O próximo design é dividir um lançamento entre
+vários terceiros**, que ficou de fora de propósito: muda o modelo e encosta no reembolso e nos
+totais do Resumo.
 
 **Em 2026-11-20 a trava por parcela entrou na `main` e foi publicada.** A migration
 `20261119120000_faixa_de_parcelas` (`Lancamento.parcelaInicial`, padrão 1, e `parcelaFinal`,
@@ -104,13 +115,17 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 207 passando e 71 pulados.** Com banco, `npm run test:banco`, são **278
-passando e nenhum pulado**. Saída literal dos dois:
+**`npm test` hoje: 232 passando e 71 pulados.** Saída literal:
 
 ```
- Test Files  15 passed | 5 skipped (20)        Test Files  20 passed (20)
-      Tests  207 passed | 71 skipped (278)          Tests  278 passed (278)
+ Test Files  16 passed | 5 skipped (21)
+      Tests  232 passed | 71 skipped (303)
 ```
+
+**A suíte de banco, `npm run test:banco`, não foi rodada nesta branch:** as credenciais do banco
+de teste deixaram de funcionar (o Neon recusa a autenticação), e é preciso atualizar
+`DATABASE_URL_TESTE` no `.env` antes. O total **esperado** é **303**, os 232 de cima mais os 71
+testes de banco, que não mudaram nesta branch — esperado, não observado.
 
 Os 71 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em cinco
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (8),
@@ -254,8 +269,8 @@ Em série, os mesmos 130 passam. O `--no-file-parallelism` está assado no runne
 
 ### 1. ~~A conferência visual~~ — **feita**
 
-Os quatorze passos de [`verificacao-visual.md`](verificacao-visual.md) foram conferidos pelo
-usuário em 2026-10-12, incluindo a prova de paridade contra a planilha. **Era a dívida mais
+Os passos de [`verificacao-visual.md`](verificacao-visual.md) que existiam então (1 a 13) foram
+conferidos pelo usuário em 2026-10-12, incluindo a prova de paridade contra a planilha. **Era a dívida mais
 antiga do projeto**, aberta desde setembro, e o que a destravou foi o login em produção passar
 a funcionar — nenhum agente consegue entrar, então ela nunca dependeu de trabalho, só de
 acesso.
@@ -366,7 +381,8 @@ lançamento ou em qualquer consulta que filtre por `ativa`/`arquivada`/`ativo`.
 
 ## Antes de usar de verdade
 
-1. **Fazer a conferência visual** pelo [roteiro](verificacao-visual.md), quatorze passos. É o
+1. **Fazer a conferência visual** pelo [roteiro](verificacao-visual.md). Os passos 1 a 13 já foram
+   conferidos; **falta o Passo 14 (Melhorias da tela)**, criado depois. É o
    que separa "está bonito" de afirmação verificável, e **agora é possível** — até o login
    funcionar, ninguém conseguia passar da primeira tela
 2. **Escolher as cores dos membros** em `/configuracoes` → Pessoas (Passo 5 do roteiro)

@@ -9,7 +9,7 @@ import { buscarLancamentos } from '@/server/repositorios/busca';
 import { carregarTravadasAoRedor } from '@/server/repositorios/fatura';
 import { carregarRecorrentesPendentes } from '@/server/repositorios/recorrente';
 import { carregarLinhasDaGrade, carregarParcelasDaCompetencia } from '@/server/repositorios/resumo';
-import { competenciaAtual } from '@/app/competencia-atual';
+import { competenciaAtual, dataDeHoje } from '@/app/competencia-atual';
 
 type Props = {
   searchParams: Promise<{ competencia?: string; conta?: string; q?: string; destaque?: string }>;
@@ -128,6 +128,7 @@ export default async function Despesas({ searchParams }: Props) {
             travadas={travadas}
             contaSelecionada={conta}
             destaque={destaque}
+            hoje={dataDeHoje()}
           />
         </>
       )}

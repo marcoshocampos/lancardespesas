@@ -6,10 +6,10 @@ import { toast } from 'sonner';
 import { SeloConferencia } from '@/components/resumo/selo-conferencia';
 import { TravaFatura } from '@/components/resumo/trava-fatura';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { CampoValor } from '@/components/ui/campo-valor';
 import { Label } from '@/components/ui/label';
 import { conferir } from '@/domain/conferencia';
-import { formatarBRL, reaisParaCentavos } from '@/domain/money';
+import { reaisParaCentavos } from '@/domain/money';
 import { acaoRegistrarValorReal } from '@/server/actions/fatura';
 
 type Props = {
@@ -146,18 +146,17 @@ export function ConferenciaFatura({
               Valor do extrato
             </Label>
             {/* `key` obriga o campo a reler o valor gravado depois de salvar:
-                o campo e nao-controlado, e sem a troca de chave o
-                `defaultValue` fica preso no valor antigo. */}
-            <Input
+                o `useState` do `CampoValor` le o valor inicial so na montagem,
+                e sem a troca de chave ele ficaria preso no valor antigo. */}
+            <CampoValor
               key={valorReal ?? 'vazio'}
               id={idCampo}
               name="valorReal"
-              inputMode="decimal"
-              placeholder="0,00"
-              defaultValue={valorReal !== null ? formatarBRL(valorReal).replace('R$ ', '') : ''}
+              permitirNegativo
+              valorInicial={valorReal}
               disabled={travada}
               aria-describedby={idEstado}
-              className="w-32 text-right tabular-nums"
+              className="w-32"
             />
           </div>
           <Button type="submit" disabled={travada || pendente}>

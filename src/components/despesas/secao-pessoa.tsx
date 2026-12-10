@@ -8,6 +8,7 @@ import type { Grupo } from '@/domain/agrupamento';
 import { formatarBRL } from '@/domain/money';
 import type { FaturaTravada } from '@/domain/trava';
 import type { LinhaGrade } from '@/server/repositorios/resumo';
+import { chaveDoConferido } from './conferidos';
 import { DialogoExclusao } from './dialogo-exclusao';
 import { idBotaoEditar } from './painel-lancamento';
 
@@ -30,6 +31,9 @@ type Props = {
   categorias: Categoria[];
   /** Lancamento que a busca mandou mostrar (`?destaque=`): a linha dele realca e rola ate a vista. */
   destaque?: string | undefined;
+  /** Marcas de conferido do mes (`conferidos.ts`). So visuais: nenhum numero muda. */
+  conferidos: ReadonlySet<string>;
+  onAlternarConferido: (chave: string) => void;
   /** Abre o painel de edicao (`painel-lancamento.tsx`) para esta linha. */
   onEditar: (linha: LinhaGrade) => void;
 };
@@ -95,6 +99,9 @@ type LinhaProps = {
   travadas: readonly FaturaTravada[];
   /** E o lancamento que a busca mandou mostrar. */
   destacada: boolean;
+  /** Ja foi conferida contra o extrato: a linha apaga e risca a descricao e o valor. */
+  conferida: boolean;
+  onAlternarConferido: () => void;
   onEditar: (linha: LinhaGrade) => void;
 };
 
@@ -105,6 +112,8 @@ function LinhaDaSecao({
   competencia,
   travadas,
   destacada,
+  conferida,
+  onAlternarConferido,
   onEditar,
 }: LinhaProps) {
   const ref = useRef<HTMLTableRowElement>(null);
@@ -121,18 +130,26 @@ function LinhaDaSecao({
     <tr
       ref={ref}
       data-destaque={destacada || undefined}
+      data-conferida={conferida || undefined}
       className={`group border-b border-borda-suave last:border-0 hover:bg-realce ${destacada ? 'bg-acento/10' : ''}`}
     >
       {/* A barra de acento na primeira celula, e nao borda no <tr>: borda e
           sombra em linha de tabela nao desenham igual em todo navegador. */}
-      <td
-        className={`px-3 py-2 ${destacada ? 'shadow-[inset_3px_0_0_var(--color-acento)]' : ''} ${esmaecida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}
-      >
+      <td className={`w-8 py-2 pl-3 pr-0 ${destacada ? 'shadow-[inset_3px_0_0_var(--color-acento)]' : ''}`}>
+        <input
+          type="checkbox"
+          checked={conferida}
+          onChange={onAlternarConferido}
+          aria-label={`Conferido: ${linha.descricao}`}
+          className="size-4 cursor-pointer align-middle accent-acento"
+        />
+      </td>
+      <td className={`px-3 py-2 ${esmaecida || conferida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>
         {linha.dataCompra.slice(8, 10)}/{linha.dataCompra.slice(5, 7)}
       </td>
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-tinta">{linha.descricao}</span>
+          <span className={conferida ? 'text-tinta-apagada line-through' : 'text-tinta'}>{linha.descricao}</span>
           {linha.ehReembolso && (
             <Badge variant="secondary" className="bg-atencao-fundo text-atencao">
               a receber
@@ -141,7 +158,7 @@ function LinhaDaSecao({
         </div>
       </td>
       <td className="px-3 py-2">
-        <div className="flex items-center gap-1.5 text-tinta-fraca">
+        <div className={`flex items-center gap-1.5 ${conferida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>
           <span
             aria-hidden="true"
             className="size-1.5 shrink-0 rounded-full"
@@ -150,8 +167,10 @@ function LinhaDaSecao({
           {linha.categoriaNome}
         </div>
       </td>
-      <td className="px-3 py-2 text-tinta-fraca">{rotuloParcela(linha)}</td>
-      <td className="px-3 py-2 text-right font-medium tabular-nums text-tinta">
+      <td className={`px-3 py-2 ${conferida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>{rotuloParcela(linha)}</td>
+      <td
+        className={`px-3 py-2 text-right font-medium tabular-nums ${conferida ? 'text-tinta-apagada line-through' : 'text-tinta'}`}
+      >
         {formatarBRL(linha.valorCentavos)}
       </td>
       <td className="px-3 py-2 text-right align-top">
@@ -177,6 +196,8 @@ export function SecaoPessoa({
   travadas,
   categorias,
   destaque,
+  conferidos,
+  onAlternarConferido,
   onEditar,
 }: Props) {
   const vazia = grupo.quantidade === 0;
@@ -203,6 +224,7 @@ export function SecaoPessoa({
         const anterior = grupo.itens[indice - 1];
         const esmaecida = anterior !== undefined && anterior.linha.dataCompra === item.linha.dataCompra;
         const categoriaCor = categorias.find((c) => c.id === item.linha.categoriaId)?.cor;
+        const chaveConferido = chaveDoConferido(item.linha.lancamentoId, item.linha.numero);
 
         return (
           <LinhaDaSecao
@@ -213,6 +235,8 @@ export function SecaoPessoa({
             competencia={competencia}
             travadas={travadas}
             destacada={item.linha.lancamentoId === destaque}
+            conferida={conferidos.has(chaveConferido)}
+            onAlternarConferido={() => onAlternarConferido(chaveConferido)}
             onEditar={onEditar}
           />
         );

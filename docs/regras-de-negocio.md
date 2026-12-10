@@ -55,6 +55,11 @@ o caso típico.
   de uma compra de abril, aberta em dezembro, não acusa diferença nenhuma
 - **Recorrentes e o importador continuam calculando a competência pela data.** O campo Fatura é
   do painel
+- **Ao lançar, a *Data da compra* começa em hoje**, no fuso `America/Sao_Paulo` — o campo se
+  chamava *Data* e sempre gravou a data da compra. A Fatura continua começando no mês da tela, e
+  por isso **o aviso pode aparecer logo ao abrir**: quando hoje cai em outra fatura, numa compra
+  de cartão feita depois do fechamento ou com a tela num mês passado. É o aviso fazendo o
+  trabalho dele, e a pessoa escolhe. Ao editar, vem a data gravada
 
 Em compra parcelada, a parcela 1 cai na Fatura escolhida e as seguintes nos meses seguintes. Para
 lançar uma compra antiga que só agora apareceu, o campo **Começa na parcela X de N** grava só as
@@ -85,6 +90,20 @@ digitando. A planilha sempre usou o valor da parcela, então esse é o padrão.
 
 Quando o valor informado é o total, a divisão é em centavos e **a diferença vai na última
 parcela**. R$ 100,00 em 3x vira 33,33 + 33,33 + 33,34.
+
+O campo de valor se comporta como o de app de banco, e é o mesmo nos três lugares onde se
+digita dinheiro: o *Valor* do painel, o *Valor por mês* da recorrente e o valor real do extrato
+na conferência da fatura. Os dígitos entram **pela direita**, preenchendo os centavos (`5` `0`
+`0` `0` mostra `50,00`; Backspace volta a `5,00`), e todo caractere que não é dígito é ignorado,
+vírgula e ponto digitados por hábito inclusive; o limite é de nove dígitos. Campo apagado fica
+vazio, e não `0,00`, para o `required` continuar barrando o envio sem valor. Um `-` em qualquer
+ponto **inverte o sinal**, no lançamento (estornos, seção 7) e na conferência (fatura com saldo
+credor); na recorrente ele é ignorado, porque o servidor já recusa valor menor ou igual a zero.
+**Colar** não segue a regra dos dígitos: o texto passa por `reaisParaCentavos`, e `R$ 65` entra
+como `65,00`. Se o leitor recusar o texto, como `1.234`, que pode ser mil ou um real e vinte e
+três, a colagem é ignorada e o campo fica como estava — o mesmo vale para sinal negativo onde ele
+não vale (recorrente) e para valor acima de nove dígitos. O envio não muda: o servidor recebe o
+texto formatado, `50,00` ou `-50,00`.
 
 ### Editar parte de um parcelado
 
@@ -558,3 +577,23 @@ O clique leva ao Despesas com a linha destacada, na competência:
 2. senão, na primeira competência com parcela ativa.
 
 Sem parcela ativa, o resultado aparece sem link. O link vai sem filtro de conta.
+
+---
+
+## 14. Marca de conferido
+
+Cada linha da grade tem uma caixinha, para ir riscando o que já foi lançado enquanto se confere
+o extrato. É **só visual**:
+
+- A linha marcada fica apagada, com a descrição e o valor riscados. As ações dela continuam
+  funcionando.
+- **Não muda número nenhum.** Subtotal da seção, Resumo e conferência da fatura ignoram a marca.
+- **Fica guardada no navegador**, e não no banco: sobrevive a recarregar a página e a salvar
+  outro lançamento no meio da conferência, mas cada navegador tem as suas marcas.
+- **A marca é do lançamento e do número da parcela**, e não do id da parcela, porque editar a
+  linha no lugar regera as parcelas com ids novos. Uma edição que divide a compra cria
+  lançamento novo para o pedaço editado, e a marca daquele pedaço se perde; desmarcado é o
+  estado seguro.
+- Desmarcar é clicar de novo. **Não há "limpar tudo".**
+- Navegador que recusa armazenamento (janela anônima, cota cheia): as marcas valem enquanto a
+  página estiver aberta e somem ao recarregar, sem erro.

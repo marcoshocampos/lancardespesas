@@ -20,6 +20,7 @@ onde paramos, o que já funciona e qual é a próxima tarefa.
 | [`docs/specs/2026-09-07-redesenho-visual-e-navegacao-design.md`](docs/specs/2026-09-07-redesenho-visual-e-navegacao-design.md) | Design da camada visual: navegação, telas, tokens, e o que ficou de fora |
 | [`docs/specs/2026-11-17-busca-design.md`](docs/specs/2026-11-17-busca-design.md) | Design da busca: onde mora, o que casa, e por que em memória |
 | [`docs/specs/2026-11-19-trava-por-parcela-design.md`](docs/specs/2026-11-19-trava-por-parcela-design.md) | Design da trava por parcela: a faixa de cada lançamento, os alcances de editar e excluir, e o campo Fatura |
+| [`docs/specs/2026-12-06-melhorias-da-tela-design.md`](docs/specs/2026-12-06-melhorias-da-tela-design.md) | Design das quatro melhorias da tela: nome e data da compra, vírgula de app de banco e marca de conferido |
 | [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md) | Comportamento detalhado e casos de borda |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Onde cada coisa mora no código, camada por camada, e as armadilhas já conhecidas |
 | [`docs/verificacao-visual.md`](docs/verificacao-visual.md) | O roteiro da conferência tela a tela, que só o usuário consegue fazer |
@@ -81,7 +82,7 @@ Quebrar qualquer um destes é bug, não escolha de estilo.
 - **Commits** em português, no imperativo, explicando o porquê e não o quê.
 - **Testes** com Vitest no domínio, cobrindo os casos de borda de
   [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md). Playwright só nos fluxos críticos.
-  `npm test` roda 207 sem banco nem rede; `npm run test:banco` roda os 278, contra a branch de
+  `npm test` roda 232 sem banco nem rede; `npm run test:banco` roda os 303, contra a branch de
   teste do Neon em `DATABASE_URL_TESTE`. **Nunca ligue `TESTE_DESTRUTIVO=1` à mão** — a suíte
   apaga todo lançamento que encontra, e o runner existe para que apontá-la para produção não
   seja possível.
