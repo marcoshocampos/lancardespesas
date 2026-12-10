@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
+import { agruparPorTerceiro, type GrupoDoTerceiro } from '@/domain/a-receber';
 import { formatarBRL } from '@/domain/money';
 import { acaoMarcarReembolso } from '@/server/actions/lancamento';
 import type { LinhaAReceber } from '@/server/repositorios/resumo';
@@ -41,21 +42,53 @@ export function SecaoAReceber({ linhas }: { linhas: LinhaAReceber[] }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-sm font-medium text-tinta">A receber de terceiros</h2>
         <p className="text-xs text-tinta-fraca">
-          {aberto === total ? (
-            <>
-              <span className="tabular-nums">{formatarBRL(total)}</span> em aberto
-            </>
-          ) : (
-            <>
-              <span className="tabular-nums">{formatarBRL(aberto)}</span> em aberto, de{' '}
-              <span className="tabular-nums">{formatarBRL(total)}</span>
-            </>
-          )}
+          <ValorEmAberto aberto={aberto} total={total} />
         </p>
       </div>
 
-      <ul className="mt-3 divide-y divide-borda-suave">
-        {linhas.map((linha) => (
+      <div className="mt-3 space-y-4">
+        {agruparPorTerceiro(linhas).map((grupo) => (
+          <GrupoAReceber key={grupo.terceiroId ?? 'sem-terceiro'} grupo={grupo} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Quanto esta em aberto e, quando parte ja foi devolvida, de quanto. */
+function ValorEmAberto({ aberto, total }: { aberto: number; total: number }) {
+  return aberto === total ? (
+    <>
+      <span className="tabular-nums">{formatarBRL(total)}</span> em aberto
+    </>
+  ) : (
+    <>
+      <span className="tabular-nums">{formatarBRL(aberto)}</span> em aberto, de{' '}
+      <span className="tabular-nums">{formatarBRL(total)}</span>
+    </>
+  );
+}
+
+/**
+ * Os reembolsos de um terceiro no mes, com o total para cobrar dele. O grupo
+ * sem terceiro junta os reembolsos antigos, de antes de o nome ser obrigatorio.
+ */
+function GrupoAReceber({ grupo }: { grupo: GrupoDoTerceiro<LinhaAReceber> }) {
+  const idTitulo = `a-receber-de-${grupo.terceiroId ?? 'sem-terceiro'}`;
+
+  return (
+    <section aria-labelledby={idTitulo}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-borda-suave pb-1.5">
+        <h3 id={idTitulo} className="text-sm font-medium text-tinta">
+          {grupo.terceiroNome ?? 'Sem terceiro'}
+        </h3>
+        <p className="text-xs text-tinta-fraca">
+          <ValorEmAberto aberto={grupo.abertoCentavos} total={grupo.totalCentavos} />
+        </p>
+      </div>
+
+      <ul className="divide-y divide-borda-suave">
+        {grupo.linhas.map((linha) => (
           <ItemAReceber key={`${linha.lancamentoId}-${linha.numero}`} linha={linha} />
         ))}
       </ul>
@@ -110,9 +143,6 @@ function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
           )}
         </p>
         <p className="mt-0.5 text-xs text-tinta-fraca">
-          {/* Sem nome do devedor a lista ainda serve: o valor e a descricao
-              dizem o bastante para a pessoa lembrar de quem e. */}
-          {linha.devedorNome ? `${linha.devedorNome} · ` : ''}
           pago por {dono} no {linha.contaNome}
         </p>
       </div>

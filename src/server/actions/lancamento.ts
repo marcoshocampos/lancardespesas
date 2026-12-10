@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { competenciaBaseDaFatura } from '@/domain/competencia';
 import { MAXIMO_DE_PARCELAS } from '@/domain/divisao';
+import { MAXIMO_DO_NOME_DO_TERCEIRO } from '@/domain/terceiro';
 import { auth } from '../auth';
 import {
   type EntradaLancamento,
@@ -26,7 +27,7 @@ const esquema = z
     categoriaId: z.string().min(1),
     membroId: z.string().optional(),
     ehReembolso: z.boolean().optional(),
-    devedorNome: z.string().trim().max(80).optional(),
+    terceiroNome: z.string().trim().max(MAXIMO_DO_NOME_DO_TERCEIRO).optional(),
     /**
      * A Fatura da parcela que a tela descreve: a clicada, na edicao; a
      * inicial, na criacao. Vira competencia base aqui, e o repositorio nunca

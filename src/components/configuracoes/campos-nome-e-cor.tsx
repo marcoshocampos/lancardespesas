@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Input } from '@/components/ui/input';
+import { MAXIMO_DO_NOME_DO_TERCEIRO } from '@/domain/terceiro';
 
 /**
  * As travas dos dois campos que as tres listas de configuracao tem em comum —
@@ -21,6 +22,9 @@ import { Input } from '@/components/ui/input';
  * calada na quarta lista que alguem escrever. Aqui as travas vem juntas ou nao
  * vem — e o `Omit` tira do chamador ate a chance de afrouxa-las, porque as
  * props fixadas nao existem no tipo e o spread do chamador vem ANTES delas.
+ *
+ * A lista de terceiros, que nao tem cor, usa `CampoNomeDoTerceiro`: as mesmas
+ * travas, com teto proprio.
  */
 
 /** O mesmo teto do `nome` em `actions/configuracao.ts` (`.max(40)`). */
@@ -53,6 +57,24 @@ export function CampoNome(props: PropsDoNome) {
       name="nome"
       required
       maxLength={MAXIMO_DO_NOME}
+      pattern={PADRAO_ALEM_DE_ESPACO}
+      title={AVISO_DO_PADRAO}
+    />
+  );
+}
+
+/**
+ * O campo de nome da lista de terceiros: as mesmas travas de `CampoNome`, com o
+ * teto do terceiro (`MAXIMO_DO_NOME_DO_TERCEIRO`, 80) no lugar do 40 — o teto
+ * do texto livre de antes, para os nomes que ja existiam caberem.
+ */
+export function CampoNomeDoTerceiro(props: PropsDoNome) {
+  return (
+    <Input
+      {...props}
+      name="nome"
+      required
+      maxLength={MAXIMO_DO_NOME_DO_TERCEIRO}
       pattern={PADRAO_ALEM_DE_ESPACO}
       title={AVISO_DO_PADRAO}
     />

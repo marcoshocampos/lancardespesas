@@ -9,7 +9,7 @@ import {
 
 const candidato = (extras: Partial<CandidatoDaBusca> = {}): CandidatoDaBusca => ({
   descricao: 'Farmácia São João',
-  devedorNome: null,
+  terceiroNome: null,
   parcelas: [{ valorCentavos: 4590, cancelada: false }],
   ...extras,
 });
@@ -77,9 +77,9 @@ describe('correspondeABusca — por texto', () => {
   });
 
   it('procura tambem no nome do terceiro', () => {
-    const c = candidato({ descricao: 'Ingresso show', devedorNome: 'Joana' });
-    expect(acha('joana', c)).toBe(true);
-    expect(acha('ingresso joana', c)).toBe(true);
+    const c = candidato({ descricao: 'Ingresso show', terceiroNome: 'Fulana' });
+    expect(acha('fulana', c)).toBe(true);
+    expect(acha('ingresso fulana', c)).toBe(true);
   });
 });
 

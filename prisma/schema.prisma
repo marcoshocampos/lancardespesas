@@ -88,6 +88,23 @@ model Categoria {
   recorrentes Recorrente[]
 }
 
+// Quem vai devolver um reembolso. Cadastro proprio, como a categoria e sem cor
+// (docs/specs/2026-12-09-terceiros-como-cadastro-design.md). Nao se exclui:
+// arquivar tira das sugestoes do painel e deixa os lancamentos como estao.
+model Terceiro {
+  id        String   @id @default(cuid())
+  // Como e exibido: aparado, com os espacos do meio reduzidos a um.
+  nome      String
+  // O nome sem acento, sem caixa e sem espaco sobrando: e o que decide se dois
+  // nomes sao o mesmo terceiro. Calculada por `chaveDoTerceiro`
+  // (src/domain/terceiro.ts) e, na migration, pela funcao SQL `chave_terceiro`.
+  chave     String   @unique
+  arquivado Boolean  @default(false)
+  criadoEm  DateTime @default(now())
+
+  lancamentos Lancamento[]
+}
+
 model Lancamento {
   id              String           @id @default(cuid())
   descricao       String
@@ -104,6 +121,9 @@ model Lancamento {
   parcelaFinal    Int?
   escopo          EscopoLancamento
   meioPagamento   MeioPagamento?
+  // Texto livre de antes do cadastro de terceiros. O codigo nao le mais: grava
+  // nele o nome do terceiro so para a volta ao deploy anterior continuar
+  // mostrando os nomes. Sai numa migration do bloco 3 (spec 4.3).
   devedorNome     String?
   // Nao nulo marca o lancamento como reembolso; o valor e sempre PENDENTE.
   // Se ja devolveram e por PARCELA (`Parcela.reembolsoRecebido`): um parcelado
@@ -118,6 +138,7 @@ model Lancamento {
   contaId     String
   categoriaId String
   membroId    String?
+  terceiroId  String?
 
   // De qual recorrente e de qual competencia este lancamento nasceu. Os dois
   // sao nulos em lancamento digitado a mao. O par e UNICO: e a trava que impede
@@ -132,6 +153,7 @@ model Lancamento {
   conta      Conta       @relation(fields: [contaId], references: [id])
   categoria  Categoria   @relation(fields: [categoriaId], references: [id])
   membro     Membro?     @relation(fields: [membroId], references: [id])
+  terceiro   Terceiro?   @relation(fields: [terceiroId], references: [id])
   recorrente Recorrente? @relation(fields: [recorrenteId], references: [id])
   parcelas   Parcela[]
   rateios    Rateio[]
@@ -139,6 +161,7 @@ model Lancamento {
   @@unique([recorrenteId, competenciaRecorrente])
   @@index([deletadoEm])
   @@index([contaId, deletadoEm])
+  @@index([terceiroId])
 }
 
 // Despesa que se repete todo mes: assinatura, seguro, mensalidade. Nao gera

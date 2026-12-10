@@ -45,6 +45,7 @@ import {
   type FaturaTravada,
 } from '@/domain/trava';
 import { formatarBRL, reaisParaCentavos } from '@/domain/money';
+import { MAXIMO_DO_NOME_DO_TERCEIRO, nomeDoTerceiro, situacaoDoNome, type SituacaoDoNome } from '@/domain/terceiro';
 import { acaoCriarLancamento, acaoEditarLancamento } from '@/server/actions/lancamento';
 import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { alcanceInicial, faixaDaLinha, opcoesDeAlcance, temAlcance, travaDoAlcance } from './alcance-da-linha';
@@ -54,6 +55,7 @@ type Membro = { id: string; nome: string; cor: string };
 // `arquivada` viaja junto porque quem decide oferecer ou nao a categoria e este
 // componente, que e o unico que sabe o modo do painel — ver `categoriasOferecidas`.
 type Categoria = { id: string; nome: string; cor: string; arquivada: boolean };
+type Terceiro = { id: string; nome: string; arquivado: boolean };
 type Conta = {
   id: string;
   nome: string;
@@ -100,7 +102,7 @@ type CamposComuns = {
   categoriaId: string;
   membroId?: string;
   ehReembolso: boolean;
-  devedorNome?: string;
+  terceiroNome?: string;
   fatura: string;
 };
 
@@ -153,7 +155,7 @@ function camposDaLinha(linha: LinhaGrade, fatura: string): Omit<CamposComuns, 'v
     categoriaId: linha.categoriaId,
     ...(linha.escopo === 'PESSOAL' && linha.membroId ? { membroId: linha.membroId } : {}),
     ehReembolso: linha.ehReembolso,
-    ...(linha.ehReembolso && linha.devedorNome ? { devedorNome: linha.devedorNome } : {}),
+    ...(linha.ehReembolso && linha.terceiroNome ? { terceiroNome: linha.terceiroNome } : {}),
     fatura,
   };
 }
@@ -166,6 +168,7 @@ type FormularioProps = {
    * ver `contasOferecidas` dentro de `Formulario`. */
   contasDoMes: Conta[];
   categorias: Categoria[];
+  terceiros: Terceiro[];
   membros: Membro[];
   /** O mes aberto na tela: e a Fatura inicial, e o mes da linha editada. */
   competencia: string;
@@ -189,11 +192,18 @@ type FormularioProps = {
  * painel para uma linha diferente mostraria dado da linha anterior, porque campo
  * nao controlado (`defaultValue`) so le a prop uma vez, no mount.
  */
+/** O aviso abaixo do campo de terceiro. So o que muda alguma coisa ao salvar tem frase. */
+const AVISO_DO_TERCEIRO: Partial<Record<SituacaoDoNome, string>> = {
+  NOVO: 'Novo: será cadastrado ao salvar.',
+  ARQUIVADO: 'Arquivado: volta para a lista ao salvar.',
+};
+
 function Formulario({
   estado,
   contasAtivas,
   contasDoMes,
   categorias,
+  terceiros,
   membros,
   competencia,
   travadas,
@@ -294,6 +304,14 @@ function Formulario({
   const [ehReembolso, setEhReembolso] = useState(editando?.linha.ehReembolso ?? false);
 
   /**
+   * O que esta digitado no campo de terceiro, so para o aviso de nome novo ou
+   * arquivado. O campo continua NAO controlado: este estado acompanha o
+   * `onInput`, e nunca volta para o campo (docs/decisoes.md, "O seletor de
+   * categoria e controlado, e so ele").
+   */
+  const [terceiroDigitado, setTerceiroDigitado] = useState(editando?.linha.terceiroNome ?? '');
+
+  /**
    * A categoria precisou virar CONTROLADA, ao contrario dos outros campos.
    *
    * Ligar a marca de terceiros preenche a categoria com "Terceiros", e campo
@@ -314,7 +332,18 @@ function Formulario({
     (c) => c.nome.trim().toLowerCase() === 'terceiros',
   );
 
+  // Ordem alfabetica de gente, e nao a do banco: a collation do Postgres pode
+  // mandar minuscula e acento para o fim.
+  const terceirosSugeridos = terceiros
+    .filter((t) => !t.arquivado)
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }));
+  // Em "so esta" o campo esta desabilitado e o terceiro vem do original: nao ha o que avisar.
+  const avisoDoTerceiro = soValor ? null : (AVISO_DO_TERCEIRO[situacaoDoNome(terceiroDigitado, terceiros)] ?? null);
+
   function alternarReembolso(ligado: boolean) {
+    // Ligar remonta o campo com o valor gravado; o aviso tem que partir dele,
+    // e nao do que estava digitado antes de desligar.
+    if (ligado) setTerceiroDigitado(editando?.linha.terceiroNome ?? '');
     setEhReembolso(ligado);
     // So preenche ao LIGAR, e so se a categoria existir. Desligar nao desfaz a
     // escolha: quem ligou, viu virar Terceiros e desligou provavelmente quis
@@ -399,6 +428,15 @@ function Formulario({
       return;
     }
 
+    // O servidor recusa tambem, mas com um erro que em producao chega sem
+    // mensagem. Em "so esta" o terceiro vem do original, e reembolso antigo sem
+    // terceiro e valido ali.
+    if (ehReembolso && !soValor && nomeDoTerceiro(String(dados.get('terceiroNome') ?? '')) === '') {
+      setErro('Diga quem vai devolver.');
+      document.getElementById('campo-terceiro')?.focus();
+      return;
+    }
+
     const escopo = String(dados.get('escopo'));
     const camposComuns: CamposComuns =
       soValor && editando
@@ -419,8 +457,8 @@ function Formulario({
             ...(escopo === 'CONJUNTO' ? {} : { membroId: escopo }),
             ehReembolso,
             // O nome so viaja junto com a marca ligada. Desligar e salvar tem que
-            // limpar o devedor no banco, nao deixa-lo pendurado num lancamento comum.
-            ...(ehReembolso ? { devedorNome: String(dados.get('devedorNome') ?? '') } : {}),
+            // desfazer a ligacao no banco, nao deixa-la pendurada num lancamento comum.
+            ...(ehReembolso ? { terceiroNome: String(dados.get('terceiroNome') ?? '') } : {}),
             fatura,
           };
 
@@ -721,21 +759,37 @@ function Formulario({
 
           {ehReembolso && (
             <div className="space-y-1.5">
-              <Label htmlFor="campo-devedor" className="text-xs font-normal text-tinta-fraca">
+              <Label htmlFor="campo-terceiro" className="text-xs font-normal text-tinta-fraca">
                 Quem vai devolver
               </Label>
               {/* Nao controlado, como os demais campos de texto: o `key` so
                   existe para o campo reler o valor gravado ao trocar de
-                  lancamento sem desmontar o painel. */}
+                  lancamento sem desmontar o painel. As sugestoes sao do
+                  proprio navegador, pelo `<datalist>`; o aviso le o que foi
+                  digitado pelo `onInput`, sem controlar o campo. */}
               <Input
                 key={editando?.linha.lancamentoId ?? 'novo'}
-                id="campo-devedor"
-                name="devedorNome"
+                id="campo-terceiro"
+                name="terceiroNome"
+                list="terceiros-sugeridos"
+                autoComplete="off"
                 disabled={soValor}
-                maxLength={80}
-                placeholder="Nome ou descrição"
-                defaultValue={editando?.linha.devedorNome ?? ''}
+                maxLength={MAXIMO_DO_NOME_DO_TERCEIRO}
+                placeholder="Nome"
+                defaultValue={editando?.linha.terceiroNome ?? ''}
+                onInput={(evento) => setTerceiroDigitado(evento.currentTarget.value)}
+                aria-describedby={avisoDoTerceiro ? 'aviso-terceiro' : undefined}
               />
+              <datalist id="terceiros-sugeridos">
+                {terceirosSugeridos.map((t) => (
+                  <option key={t.id} value={t.nome} />
+                ))}
+              </datalist>
+              {avisoDoTerceiro && (
+                <p id="aviso-terceiro" className="text-xs text-tinta-fraca">
+                  {avisoDoTerceiro}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -774,6 +828,7 @@ type Props = {
   contasAtivas: Conta[];
   contasDoMes: Conta[];
   categorias: Categoria[];
+  terceiros: Terceiro[];
   membros: Membro[];
   /** O mes aberto na tela: e a Fatura inicial, e o mes da linha editada. */
   competencia: string;
@@ -798,6 +853,7 @@ export function PainelLancamento({
   contasAtivas,
   contasDoMes,
   categorias,
+  terceiros,
   membros,
   competencia,
   travadas,
@@ -864,6 +920,7 @@ export function PainelLancamento({
             contasAtivas={contasAtivas}
             contasDoMes={contasDoMes}
             categorias={categorias}
+            terceiros={terceiros}
             membros={membros}
             competencia={competencia}
             travadas={travadas}

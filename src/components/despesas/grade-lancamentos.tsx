@@ -24,6 +24,7 @@ import {
 
 type Membro = { id: string; nome: string; cor: string };
 type Categoria = { id: string; nome: string; cor: string; arquivada: boolean };
+type Terceiro = { id: string; nome: string; arquivado: boolean };
 type Conta = {
   id: string;
   nome: string;
@@ -50,6 +51,8 @@ type Props = {
    * recusa a arquivada no modo criar (ver `categoriasOferecidas` em
    * `painel-lancamento.tsx`). */
   categorias: Categoria[];
+  /** TODOS os terceiros, arquivados incluidos: o painel sugere so os ativos e avisa quando o nome digitado e de um arquivado. */
+  terceiros: Terceiro[];
   membros: Membro[];
   /** Faturas travadas perto do mes da tela: o painel desabilita o que esbarraria nelas. */
   travadas: FaturaTravada[];
@@ -152,6 +155,7 @@ export function GradeLancamentos({
   contasDoMes,
   contasAtivas,
   categorias,
+  terceiros,
   membros,
   travadas,
   contaSelecionada,
@@ -309,6 +313,7 @@ export function GradeLancamentos({
         contasAtivas={contasAtivas}
         contasDoMes={contasDoMes}
         categorias={categorias}
+        terceiros={terceiros}
         membros={membros}
         competencia={competencia}
         travadas={travadas}

@@ -67,7 +67,7 @@ function ItemResultado({ item }: { item: ItemDaBusca }) {
           <span className="truncate">{item.descricao}</span>
           {item.ehReembolso && (
             <Badge variant="secondary" className="bg-atencao-fundo text-atencao">
-              {item.devedorNome ? `a receber de ${item.devedorNome}` : 'a receber'}
+              {item.terceiroNome ? `a receber de ${item.terceiroNome}` : 'a receber'}
             </Badge>
           )}
         </p>

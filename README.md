@@ -49,7 +49,7 @@ mexendo no mesmo mês; sobrescrita silenciosa seria o pior bug possível aqui.
 **A documentação registra as decisões, não só o estado.**
 [`docs/decisoes.md`](docs/decisoes.md) existe para as escolhas que parecem melhoráveis e não
 são — cada uma com o motivo e o que acontece se alguém a desfizer. A seção *armadilhas* de
-[`docs/arquitetura.md`](docs/arquitetura.md) tem 28 entradas, cada uma com o sintoma concreto
+[`docs/arquitetura.md`](docs/arquitetura.md) tem 29 entradas, cada uma com o sintoma concreto
 que ela custou.
 
 | Documento | Para quê |
@@ -59,7 +59,7 @@ que ela custou.
 | [docs/arquitetura.md](docs/arquitetura.md) | Onde cada coisa mora, e as armadilhas conhecidas |
 | [docs/regras-de-negocio.md](docs/regras-de-negocio.md) | Comportamento detalhado e casos de borda |
 | [docs/verificacao-visual.md](docs/verificacao-visual.md) | O roteiro da conferência tela a tela |
-| [docs/specs/](docs/specs/) | Os designs: o sistema, a camada visual, a busca, a trava por parcela, as melhorias da tela e o total por pessoa, as seções minimizáveis e o terceiro na linha |
+| [docs/specs/](docs/specs/) | Os designs: o sistema, a camada visual, a busca, a trava por parcela, as melhorias da tela e o total por pessoa, as seções minimizáveis e o terceiro na linha, e os terceiros como cadastro |
 | [CLAUDE.md](CLAUDE.md) | Orientação para sessões de IA que trabalhem no código |
 
 ## Rodando
@@ -69,7 +69,7 @@ npm install
 npm test
 ```
 
-São 255 testes em cerca de um segundo, **sem banco e sem rede**.
+São 273 testes em cerca de um segundo, **sem banco e sem rede**.
 
 Para subir a aplicação é preciso um `.env` na raiz, a partir do
 [`.env.example`](.env.example), com a conexão do Postgres e as credenciais do Google.
@@ -82,7 +82,7 @@ npm run dev
 npm run test:banco
 ```
 
-Roda os 326, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
+Roda os 375, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
 criada só para isso — **a suíte apaga todo lançamento que encontra**. O runner se recusa a
 rodar se essa variável faltar ou se apontar para o mesmo endpoint da `DATABASE_URL`.
 

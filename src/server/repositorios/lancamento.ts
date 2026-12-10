@@ -10,9 +10,11 @@ import {
 } from '@/domain/divisao';
 import { gerarParcelas, type Faixa, type ParcelaGerada } from '@/domain/parcelamento';
 import { pesosMeioAMeio } from '@/domain/rateio';
+import { nomeDoTerceiro } from '@/domain/terceiro';
 import { acharTrava, type ParcelaAlvo, type Trava } from '@/domain/trava';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db';
+import { acharTerceiro, resolverTerceiro } from './terceiro';
 
 /**
  * Cliente de banco que serve tanto o `prisma` solto quanto o `tx` de dentro de
@@ -45,8 +47,12 @@ export type EntradaLancamento = {
   parcelaInicial?: number | undefined;
   /** Alguem de fora vai devolver: fica na fatura, sai do gasto do casal. */
   ehReembolso?: boolean | undefined;
-  /** Quem vai devolver. So faz sentido com `ehReembolso`. */
-  devedorNome?: string | undefined;
+  /**
+   * Quem vai devolver, como a pessoa digitou. Obrigatorio com `ehReembolso`; a
+   * gravacao o resolve num terceiro do cadastro, criando-o se o nome e novo
+   * (`resolverTerceiro`). Sem `ehReembolso`, e ignorado.
+   */
+  terceiroNome?: string | undefined;
   /**
    * A recorrente e a competencia de onde este lancamento nasceu. So
    * `lancarRecorrentes` preenche; o esquema da action de lancamento nao tem
@@ -80,26 +86,61 @@ export type ResultadoEdicao = ResultadoGravacao | RecusaTotal;
 export type ResultadoCriacao = { ok: true; id: string } | RecusaTravada;
 
 /**
+ * O terceiro ja resolvido para a gravacao: o id que o lancamento aponta, e o
+ * texto que vai junto em `devedorNome`. O codigo nao le mais esse texto; ele e
+ * gravado so para a volta ao deploy anterior continuar mostrando os nomes, ate
+ * a coluna sair no bloco 3 (spec 4.3).
+ */
+type TerceiroResolvido = { terceiroId: string | null; devedorNome: string | null };
+
+const SEM_TERCEIRO: TerceiroResolvido = { terceiroId: null, devedorNome: null };
+
+/** O terceiro que o lancamento ja tem — o que "so esta" e os pedacos copiam, nulo inclusive. */
+function terceiroDoOriginal(original: { terceiroId: string | null; devedorNome: string | null }): TerceiroResolvido {
+  return { terceiroId: original.terceiroId, devedorNome: original.devedorNome };
+}
+
+/**
  * Os campos de reembolso, prontos para o Prisma.
  *
  * `statusReembolso` nulo e o que significa "nao e reembolso" — e o que
- * `carregarParcelasDaCompetencia` testa. O nome do devedor so sobrevive junto
- * com o status: desligar a marca e deixar o nome gravado produziria um
- * lancamento comum carregando o nome de quem devia, que reapareceria do nada
- * se alguem religasse a marca.
+ * `carregarParcelasDaCompetencia` testa. O terceiro so sobrevive junto com o
+ * status: desligar a marca e deixar a ligacao gravada produziria um lancamento
+ * comum apontando para quem devia, que reapareceria do nada se alguem
+ * religasse a marca.
  *
  * Sempre PENDENTE, nunca RECEBIDO: se ja devolveram e por parcela
  * (`Parcela.reembolsoRecebido`), e quem preserva isso na edicao sao
  * as marcas que `marcasDe` carrega para `gravarParcelas`.
  */
-function camposDeReembolso(entrada: EntradaLancamento): {
-  statusReembolso: 'PENDENTE' | null;
-  devedorNome: string | null;
-} {
-  if (!entrada.ehReembolso) return { statusReembolso: null, devedorNome: null };
+function camposDeReembolso(ehReembolso: boolean, terceiro: TerceiroResolvido) {
+  if (!ehReembolso) return { statusReembolso: null, ...SEM_TERCEIRO };
+  return { statusReembolso: 'PENDENTE' as const, ...terceiro };
+}
 
-  const nome = entrada.devedorNome?.trim();
-  return { statusReembolso: 'PENDENTE', devedorNome: nome ? nome : null };
+/**
+ * O terceiro da entrada, criado se o nome e novo — ver `resolverTerceiro`.
+ * Escreve no banco: so chame depois de todas as recusas da gravacao, para uma
+ * fatura travada nao deixar terceiro orfao no cadastro.
+ */
+async function terceiroDaEntrada(db: ClienteBanco, entrada: EntradaLancamento): Promise<TerceiroResolvido> {
+  if (!entrada.ehReembolso) return SEM_TERCEIRO;
+  const nome = nomeDoTerceiro(entrada.terceiroNome ?? '');
+  if (nome === '') throw new Error('Reembolso sem terceiro: diga quem vai devolver.');
+  const terceiro = await resolverTerceiro(db, nome);
+  return { terceiroId: terceiro.id, devedorNome: terceiro.nome };
+}
+
+/**
+ * O terceiro que a entrada apontaria, SEM criar nada: o que ja existe com a
+ * chave do nome, ou `null` quando o nome e novo ou vazio — e entao a edicao
+ * certamente muda alguma coisa. Serve a `semMudanca`, que decide antes das
+ * recusas.
+ */
+async function terceiroPrevisto(db: ClienteBanco, entrada: EntradaLancamento): Promise<TerceiroResolvido | null> {
+  if (!entrada.ehReembolso) return SEM_TERCEIRO;
+  const achado = await acharTerceiro(db, entrada.terceiroNome ?? '');
+  return achado ? { terceiroId: achado.id, devedorNome: achado.nome } : null;
 }
 
 async function competenciaBaseDe(db: ClienteBanco, entrada: EntradaLancamento): Promise<string> {
@@ -116,7 +157,7 @@ async function competenciaBaseDe(db: ClienteBanco, entrada: EntradaLancamento): 
 }
 
 /** Os campos do lancamento que a tela escreve, prontos para o Prisma. */
-function camposGravaveis(entrada: EntradaLancamento) {
+function camposGravaveis(entrada: EntradaLancamento, terceiro: TerceiroResolvido) {
   return {
     descricao: entrada.descricao,
     valorCentavos: entrada.valorCentavos,
@@ -127,7 +168,7 @@ function camposGravaveis(entrada: EntradaLancamento) {
     contaId: entrada.contaId,
     categoriaId: entrada.categoriaId,
     membroId: entrada.escopo === 'PESSOAL' ? (entrada.membroId ?? null) : null,
-    ...camposDeReembolso(entrada),
+    ...camposDeReembolso(entrada.ehReembolso === true, terceiro),
   };
 }
 
@@ -235,7 +276,7 @@ async function gravarParcelas(
       ...p,
       lancamentoId,
       cancelada: marcas.cancelados.has(p.numero),
-      // Desligar a marca de reembolso apaga o recebido, como apaga o devedor:
+      // Desligar a marca de reembolso apaga o recebido, como apaga o terceiro:
       // religa-la depois nao pode trazer de volta o estado de outra epoca.
       reembolsoRecebido: ehReembolso && marcas.recebidos.has(p.numero),
     })),
@@ -297,6 +338,7 @@ async function separar(
       escopo: original.escopo,
       meioPagamento: original.meioPagamento,
       devedorNome: original.devedorNome,
+      terceiroId: original.terceiroId,
       statusReembolso: original.statusReembolso,
       contaId: original.contaId,
       categoriaId: original.categoriaId,
@@ -333,12 +375,14 @@ type LinhaComparavel = { numero: number; valorCentavos: number; competencia: str
  * "esta e as seguintes", dois, com os mesmos dados de antes.
  *
  * Compara todo campo que `camposGravaveis` escreve, e nao uma lista a parte:
- * campo novo ali entra na comparacao sem ninguem lembrar. Em "so esta" tudo
- * vem do original, e a conta se reduz ao valor.
+ * campo novo ali entra na comparacao sem ninguem lembrar. A excecao e
+ * `devedorNome`, explicada no corpo. Em "so esta" tudo vem do original, e a
+ * conta se reduz ao valor.
  */
 function semMudanca(
   original: Original,
   efetiva: EntradaLancamento,
+  terceiro: TerceiroResolvido,
   alcance: Faixa,
   faixaNova: Faixa,
   saem: readonly LinhaComparavel[],
@@ -346,8 +390,11 @@ function semMudanca(
 ): boolean {
   if (faixaNova.inicial !== alcance.inicial || faixaNova.final !== alcance.final) return false;
 
-  const campos = camposGravaveis(efetiva);
-  const chaves = Object.keys(campos) as (keyof typeof campos)[];
+  const campos = camposGravaveis(efetiva, terceiro);
+  // `devedorNome` fica de fora: e copia do nome do terceiro, gravada so para a
+  // volta ao deploy anterior, e um lancamento migrado guarda a grafia que
+  // tinha. Quem diz se o terceiro mudou e o `terceiroId`.
+  const chaves = (Object.keys(campos) as (keyof typeof campos)[]).filter((chave) => chave !== 'devedorNome');
   if (!chaves.every((chave) => campos[chave] === original[chave])) return false;
 
   return (
@@ -383,7 +430,6 @@ function soOValor(original: Original, numero: number, valorCentavos: number): En
     categoriaId: original.categoriaId,
     membroId: original.membroId ?? undefined,
     ehReembolso: original.statusReembolso !== null,
-    devedorNome: original.devedorNome ?? undefined,
     competenciaManual: avancarCompetencia(linha.competencia, -(numero - 1)),
   };
 }
@@ -399,9 +445,12 @@ export async function criarLancamento(entrada: EntradaLancamento): Promise<Resul
     const travada = await travaEntre(tx, entrada.contaId, entrada.numeroParcelas, parcelas);
     if (travada) return recusa(travada);
 
+    // Depois da recusa da trava: o terceiro novo nasce com o lancamento, ou nao nasce.
+    const terceiro = await terceiroDaEntrada(tx, entrada);
+
     const lancamento = await tx.lancamento.create({
       data: {
-        ...camposGravaveis(entrada),
+        ...camposGravaveis(entrada, terceiro),
         ...colunasDaFaixa(faixa, entrada.numeroParcelas),
         // So entram juntos: marca pela metade nao identifica nada, e o indice
         // unico e sobre o par.
@@ -455,7 +504,8 @@ export async function editarLancamento(
       throw new Error('Lancamento com valor total so se edita inteiro');
     }
 
-    const efetiva = alcance === 'SO_ESTA' ? soOValor(original, k, entrada.valorCentavos) : entrada;
+    const soEsta = alcance === 'SO_ESTA';
+    const efetiva = soEsta ? soOValor(original, k, entrada.valorCentavos) : entrada;
     // Recusa tratavel, e nao throw: um total fora dos limites pode chegar de
     // uma tela velha, e o throw virava um 500 sem dizer o que estava errado.
     // Antes de qualquer escrita, entao nao ha o que desfazer.
@@ -475,7 +525,18 @@ export async function editarLancamento(
     // antes da barreira porque a trava recusa o que apaga, grava ou muda
     // parcela travada, e isto nao faz nenhum dos tres. No lugar continua
     // regravando, como sempre: ali nao ha pedaco que nasca.
-    if (plano.tipo === 'DIVIDIR' && semMudanca(original, efetiva, plano.alcance, faixaNova, saem, entram)) {
+    // "So esta" copia o terceiro do original, nulo inclusive: o campo nem e
+    // editavel ali, e exigir o nome travaria o valor de um reembolso antigo.
+    const previsto = soEsta
+      ? terceiroDoOriginal(original)
+      : plano.tipo === 'DIVIDIR'
+        ? await terceiroPrevisto(tx, efetiva)
+        : null;
+    if (
+      plano.tipo === 'DIVIDIR' &&
+      previsto !== null &&
+      semMudanca(original, efetiva, previsto, plano.alcance, faixaNova, saem, entram)
+    ) {
       return { ok: true };
     }
 
@@ -484,6 +545,11 @@ export async function editarLancamento(
       (await travaEntre(tx, efetiva.contaId, efetiva.numeroParcelas, entram));
     if (travada) return recusa(travada);
 
+    // Depois das recusas, como na criacao. Um conflito de versao no
+    // `updateMany` logo abaixo ainda pode deixar um terceiro novo no cadastro:
+    // e a corrida entre a leitura e a escrita, rara, e a nova tentativa o reusa.
+    const terceiro = soEsta ? terceiroDoOriginal(original) : await terceiroDaEntrada(tx, efetiva);
+
     // O lock otimista de verdade, nos dois caminhos: a leitura de cima pode
     // ter envelhecido. Dividindo, o original so perde a ponta da faixa.
     const alteradas = await tx.lancamento.updateMany({
@@ -491,7 +557,7 @@ export async function editarLancamento(
       data:
         plano.tipo === 'NO_LUGAR'
           ? {
-              ...camposGravaveis(efetiva),
+              ...camposGravaveis(efetiva, terceiro),
               ...colunasDaFaixa(faixaNova, efetiva.numeroParcelas),
               versao: { increment: 1 },
             }
@@ -517,7 +583,7 @@ export async function editarLancamento(
     if (plano.depois) await separar(tx, original, plano.depois, null);
 
     const novo = await tx.lancamento.create({
-      data: { ...camposGravaveis(efetiva), ...colunasDaFaixa(faixaNova, efetiva.numeroParcelas) },
+      data: { ...camposGravaveis(efetiva, terceiro), ...colunasDaFaixa(faixaNova, efetiva.numeroParcelas) },
     });
     await gravarParcelas(tx, novo.id, entram, efetiva.ehReembolso === true, marcas);
     await gravarRateio(tx, novo.id, efetiva.escopo);

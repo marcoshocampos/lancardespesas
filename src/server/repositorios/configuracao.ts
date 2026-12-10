@@ -1,4 +1,5 @@
-import { Prisma, type Categoria, type Conta, type Membro } from '@prisma/client';
+import { Prisma, type Categoria, type Conta, type Membro, type Terceiro } from '@prisma/client';
+import { chaveDoTerceiro, nomeDoTerceiro } from '@/domain/terceiro';
 import { prisma } from '../db';
 
 type Recusa = { ok: false; motivo: 'NOME_DUPLICADO' | 'NAO_ENCONTRADO' };
@@ -10,8 +11,8 @@ export type ResultadoConfiguracao<T> = Sucesso<T> | Recusa;
  * subir. Dois codigos, que ninguem conhece de cabeca:
  *
  *   P2002 — violacao de constraint unica. Entre os campos que este arquivo
- *           grava so `Categoria.nome` e @unique, entao P2002 aqui e sempre
- *           colisao de nome de categoria. (`Membro.email` tambem e @unique, mas
+ *           grava sao `Categoria.nome` e `Terceiro.chave` os @unique, e nos
+ *           dois P2002 e colisao de nome. (`Membro.email` tambem e @unique, mas
  *           `editarMembro` nao toca nele.)
  *   P2025 — a gravacao dependia de um registro que nao existe: id errado, ou a
  *           outra pessoa apagou enquanto esta estava com a tela aberta.
@@ -74,6 +75,38 @@ export async function arquivarCategoria(
   arquivada: boolean,
 ): Promise<ResultadoConfiguracao<Categoria>> {
   return gravar(() => prisma.categoria.update({ where: { id }, data: { arquivada } }));
+}
+
+/**
+ * O terceiro grava o nome aparado e a chave que decide quem e a mesma pessoa
+ * (`chaveDoTerceiro`). Nome repetido pela chave volta como NOME_DUPLICADO, pela
+ * constraint unica, como a categoria.
+ */
+export async function criarTerceiro(dados: { nome: string }): Promise<ResultadoConfiguracao<Terceiro>> {
+  const nome = nomeDoTerceiro(dados.nome);
+  return gravar(() => prisma.terceiro.create({ data: { nome, chave: chaveDoTerceiro(nome) } }));
+}
+
+/**
+ * Renomear muda o nome em todo lugar, porque os lancamentos apontam para o
+ * terceiro. Outra grafia do mesmo nome passa: a chave e a do proprio registro.
+ * `Lancamento.devedorNome` nao e reescrito — ele so serve a volta ao deploy
+ * anterior (spec 4.3).
+ */
+export async function editarTerceiro(
+  id: string,
+  dados: { nome: string },
+): Promise<ResultadoConfiguracao<Terceiro>> {
+  const nome = nomeDoTerceiro(dados.nome);
+  return gravar(() => prisma.terceiro.update({ where: { id }, data: { nome, chave: chaveDoTerceiro(nome) } }));
+}
+
+/** Arquivar tira o terceiro das sugestoes do painel; os lancamentos continuam mostrando o nome. */
+export async function arquivarTerceiro(
+  id: string,
+  arquivado: boolean,
+): Promise<ResultadoConfiguracao<Terceiro>> {
+  return gravar(() => prisma.terceiro.update({ where: { id }, data: { arquivado } }));
 }
 
 /**

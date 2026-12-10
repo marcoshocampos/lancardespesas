@@ -21,7 +21,7 @@ export type ItemDaBusca = {
   membroNome: string | null;
   escopo: 'PESSOAL' | 'CONJUNTO';
   ehReembolso: boolean;
-  devedorNome: string | null;
+  terceiroNome: string | null;
   /** A faixa de meses em que o lancamento APARECE — so parcelas nao canceladas. */
   primeiraCompetencia: string | null;
   ultimaCompetencia: string | null;
@@ -66,7 +66,7 @@ export async function buscarLancamentos(
       parcelaInicial: true,
       parcelaFinal: true,
       escopo: true,
-      devedorNome: true,
+      terceiro: { select: { nome: true } },
       statusReembolso: true,
       conta: { select: { nome: true } },
       categoria: { select: { nome: true } },
@@ -80,7 +80,13 @@ export async function buscarLancamentos(
     orderBy: [{ dataCompra: 'desc' }, { criadoEm: 'desc' }],
   });
 
-  const encontrados = lancamentos.filter((l) => correspondeABusca(busca, l));
+  const encontrados = lancamentos.filter((l) =>
+    correspondeABusca(busca, {
+      descricao: l.descricao,
+      terceiroNome: l.statusReembolso !== null ? (l.terceiro?.nome ?? null) : null,
+      parcelas: l.parcelas,
+    }),
+  );
 
   return {
     total: encontrados.length,
@@ -98,7 +104,7 @@ export async function buscarLancamentos(
         membroNome: l.membro?.nome ?? null,
         escopo: l.escopo,
         ehReembolso: l.statusReembolso !== null,
-        devedorNome: l.devedorNome,
+        terceiroNome: l.statusReembolso !== null ? (l.terceiro?.nome ?? null) : null,
         primeiraCompetencia: ativas[0] ?? null,
         ultimaCompetencia: ativas[ativas.length - 1] ?? null,
         competenciaDestino: competenciaDeDestino(ativas, competenciaDeOrigem),

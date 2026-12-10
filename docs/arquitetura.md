@@ -46,6 +46,8 @@ Funções puras. Argumentos entram, valor sai. **Nada de Prisma, `fetch`, `Date.
 | `trava.ts` | Qual parcela bate numa fatura travada, e a frase que diz isso | `RAIO_DA_FATURA`, `Trava`, `ParcelaAlvo`, `competenciasTravadasDaConta`, `acharTrava`, `descreverTrava`, `divergenciaDaData` |
 | `rateio.ts` | A soma das cotas é exatamente o valor rateado | `PesoRateio`, `Cota`, `pesosMeioAMeio`, `ratear` |
 | `recorrencia.ts` | A data da recorrente e a triagem do que falta lançar, puras | `dataDaRecorrente`, `recorrentesPendentes` |
+| `terceiro.ts` | Quem vai devolver um reembolso é cadastro: o nome aparado, a chave sem acento e sem caixa que decide se dois nomes são o mesmo, e o que acontece com o nome digitado | `MAXIMO_DO_NOME_DO_TERCEIRO`, `nomeDoTerceiro`, `chaveDoTerceiro`, `SituacaoDoNome`, `situacaoDoNome` |
+| `a-receber.ts` | O agrupamento da seção *A receber de terceiros*: um grupo por terceiro, em ordem alfabética, *Sem terceiro* por último, com o aberto e o total de cada um | `LinhaParaAgrupar`, `GrupoDoTerceiro`, `agruparPorTerceiro` |
 | `busca.ts` | A busca por texto ou valor, sem acento, e o mês para onde o clique leva | `Busca`, `CandidatoDaBusca`, `normalizarTexto`, `interpretarBusca`, `correspondeABusca`, `competenciaDeDestino` |
 | `graficos.ts` | As três agregações dos gráficos, puras | `ParcelaDeGrafico`, `rankingDeCategorias`, `evolucaoMensal`, `projecao` |
 | `totais.ts` | A matriz de pessoas por contas, reproduzindo a planilha; `totalComReembolso` é o `Cabe a` mais o `A receber` de cada pessoa, por conta e na coluna Total | `COLUNA_TOTAL`, `ParcelaResumo`, `LinhaMatriz`, `ResumoMes`, `calcularResumo` |
@@ -91,7 +93,8 @@ A ponte com o banco e a sessão. Aqui pode haver I/O; aqui **não** pode haver r
 | `repositorios/graficos.ts` | `carregarParcelasParaGraficos` — lê parcelas de todas as competências, como a lixeira e a busca leem lançamentos |
 | `repositorios/lixeira.ts` | `ItemDaLixeira`, `carregarLixeira` |
 | `repositorios/busca.ts` | `LIMITE_DA_BUSCA`, `ItemDaBusca`, `ResultadoDaBusca`, `buscarLancamentos` — carrega todo lançamento fora da lixeira e filtra em memória |
-| `repositorios/configuracao.ts` | `ResultadoConfiguracao`, `criarConta`, `criarCategoria`, `editarCategoria`, `arquivarCategoria`, `editarConta`, `editarMembro`, `definirQuemAbsorveSobra` |
+| `repositorios/terceiro.ts` | `TerceiroGravado`, `resolverTerceiro` (o `upsert` pela chave, dentro da transação do lançamento), `acharTerceiro` (a procura sem criar, para a edição saber se algo mudou) |
+| `repositorios/configuracao.ts` | `ResultadoConfiguracao`, `criarConta`, `criarCategoria`, `editarCategoria`, `arquivarCategoria`, `criarTerceiro`, `editarTerceiro`, `arquivarTerceiro`, `editarConta`, `editarMembro`, `definirQuemAbsorveSobra` |
 
 **As três gravações de lançamento rodam dentro de `prisma.$transaction`**, e todo helper do
 módulo recebe um `ClienteBanco` em vez de fechar sobre o `prisma` global — é o que permite a
@@ -120,6 +123,8 @@ Editar e excluir com alcance dividem o lançamento, e cinco helpers fazem o trab
   nem gastar a versão, antes da barreira. Dividir não tem volta, e salvar sem mudar deixava três
   lançamentos
 - `planejarDivisao`, do domínio, que decide as faixas; o repositório só as materializa
+
+O terceiro do reembolso passa por três helpers do mesmo módulo. `terceiroDaEntrada` **escreve**: resolve o nome num terceiro, criando-o se é novo, e só depois das recusas da gravação (fatura travada, total inválido), para não deixar terceiro órfão. `terceiroPrevisto` **só lê**, sem criar nem desarquivar: é o que `semMudanca` usa para saber se salvar mudaria algo, e só roda ao dividir. `terceiroDoOriginal` copia o terceiro do lançamento original, nulo inclusive, e serve a *só esta* (o `separar` copia os campos direto). Ver a armadilha 29 e `decisoes.md`, *O terceiro se resolve por `upsert`*.
 
 **Só o alcance que chega à última parcela da compra muda o total** — `limitesDeParcelas`, no
 domínio, e a mesma função dá o `min` e o `max` do campo Parcelas. Um total fora dos limites volta
@@ -198,7 +203,7 @@ de um componente de servidor viver dentro de um de cliente sem virar prop serial
 | `alcance-da-linha.ts` | não | Quais alcances uma linha admite e por quê, a partir das travadas da janela; puro, sem estado |
 | `conferidos.ts` | não | A marca de conferido da grade: chave por lançamento e número da parcela, serialização pura com teste ao lado, e o hook `useConferidos`, que lê e grava o `localStorage` por `useSyncExternalStore` |
 | `secoes-minimizadas.ts` | não | As seções minimizadas da grade: nome do cookie, chave `CONJUNTO`, achar o valor no `document.cookie`, ler, alternar e serializar com ponto como separador; puro, sem `'use client'` porque o servidor e o cliente leem o mesmo nome, com teste ao lado |
-| `descricao-da-linha.ts` | não | O texto da descrição na grade: `descricao - Nome` para reembolso com devedor preenchido; só exibição, puro, com teste ao lado |
+| `descricao-da-linha.ts` | não | O texto da descrição na grade: `descricao - Nome` para reembolso com terceiro, o nome lido do cadastro; só exibição, puro, com teste ao lado |
 | `dialogo-exclusao.tsx` | **sim** | A confirmação de exclusão, desenhada — não o `window.confirm` do navegador — com o alcance e o texto do que sai |
 | `barra-busca.tsx` | não | A busca: um formulário GET para o próprio Despesas, com `q` |
 | `resultados-busca.tsx` | não | Os resultados de todos os meses, um por **lançamento**, no lugar da grade |
@@ -222,7 +227,7 @@ simplificar qualquer coisa ali.
 | `cartoes-resumo.tsx` | não | Os cartões do topo: total por membro e fatura por cartão |
 | `matriz-resumo.tsx` | não | A matriz de pessoas por contas, em bandas |
 | `conferencia-fatura.tsx` | **sim** | O valor do extrato e a diferença |
-| `secao-a-receber.tsx` | **sim** | A lista de reembolsos do mês, com o interruptor de recebido |
+| `secao-a-receber.tsx` | **sim** | Os reembolsos do mês agrupados por terceiro (`agruparPorTerceiro`), cada grupo com o em aberto, e o interruptor de recebido em cada item |
 | `trava-fatura.tsx` | **sim** | Fechar e reabrir o mês, com confirmação nos dois |
 | `selo-conferencia.tsx` | não | Texto e cor para cada situação que `conferir` devolve |
 
@@ -250,7 +255,8 @@ só lê a `diferenca` que `conferir` devolveu, nunca recalcula.
 | `lista-categorias.tsx` | **sim** | Criar, editar e arquivar categoria |
 | `lista-contas.tsx` | **sim** | Editar conta, inclusive os dias de cartão e o `ativa` |
 | `lista-membros.tsx` | **sim** | Editar nome e cor, e escolher quem absorve a sobra |
-| `campos-nome-e-cor.tsx` | não | `CampoNome` e `CampoCor`: as travas de formulário das três listas, juntas |
+| `lista-terceiros.tsx` | **sim** | Criar, renomear e arquivar terceiro, sem cor e sem exclusão |
+| `campos-nome-e-cor.tsx` | não | `CampoNome`, `CampoNomeDoTerceiro` (o mesmo, com o teto de 80) e `CampoCor`: as travas de formulário das listas, juntas |
 
 `campos-nome-e-cor.tsx` é componente, e não constante exportada, de propósito: constante se usa
 pela metade — dá para importar o teto do nome e esquecer o `pattern`. No componente, as props
@@ -327,12 +333,14 @@ Em página de rota, `searchParams` é **Promise** no Next 16 e precisa de `await
 
 ### `prisma/`
 
-`schema.prisma` com `Membro`, `Conta`, `Categoria`, `Lancamento`, `Parcela`, `Rateio`,
+`schema.prisma` com `Membro`, `Conta`, `Categoria`, `Terceiro`, `Lancamento`, `Parcela`, `Rateio`,
 `Fatura`, `Auditoria`, e os enums. `seed.ts` cria os membros a partir de `EMAILS_AUTORIZADOS`,
 as contas C6 e Externa, e as oito categorias.
 
 **Datas e competências são `String` no banco, de propósito.** `DateTime` faria alguma camada
 aplicar fuso e mover a compra do dia do fechamento para a fatura errada.
+
+A migration `20261210120000_terceiros` cria, além da tabela, duas **funções SQL**, `chave_terceiro` (a regra de `chaveDoTerceiro`, repetida em SQL) e `ligar_terceiros()` (cria os terceiros que faltam e liga os reembolsos com nome e sem terceiro). Elas não aparecem no `schema.prisma`, e a migration do bloco 3 vai chamar `ligar_terceiros()` de novo e depois apagar as duas. Os terceiros que ela cria têm id UUID (`gen_random_uuid()`), e os que o app cria têm id cuid; nada depende do formato.
 
 `Preferencia` está na spec mas **não existe no banco** — é de Fase 2. `Recorrente` existe desde
 a migration `recorrentes`.
@@ -581,7 +589,7 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     R$ 54,00 nos dois.
 
     Juntá-los numa consulta só foi considerado e descartado — a matriz precisa das parcelas
-    todas do mês para somar as outras linhas, e a lista precisa de descrição, conta e devedor,
+    todas do mês para somar as outras linhas, e a lista precisa de descrição, conta e terceiro,
     que a matriz não usa. Uma consulta servindo os dois carregaria o mês inteiro com campos que
     metade dos consumidores ignora.
 
@@ -641,6 +649,16 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     Vercel para um deploy anterior ao merge corrompe dado na primeira edição de parcelado. Para
     voltar atrás, publique um commit novo por cima; se o rollback já aconteceu, ninguém edita
     parcelado até o código novo voltar ao ar.
+
+    **A migration dos terceiros também só soma, mas tem um limite na volta.** O código antigo
+    segue lendo e gravando `devedorNome`, e `ligar_terceiros()` só liga reembolso com
+    `terceiroId` nulo. Se o código velho — no ar entre o `migrate deploy` e o push, ou depois de
+    um *rollback* — editar um reembolso que já tem terceiro, a linha **mantém a ligação antiga**,
+    mesmo que a edição troque o nome ou desligue a marca, e a nova chamada do bloco 3 não
+    repara isso. Mantenha curta a janela entre a migration e o push, e não crie nem edite reembolso nela: o código
+    velho que cria ou divide um reembolso também o deixa sem ligação (*Sem terceiro* na grade).
+    Opcional, com a palavra do usuário: `SELECT ligar_terceiros()` uma vez em produção depois do
+    push, idempotente.
 
 24. **O build tem que gerar o client do Prisma: `prisma generate && next build`.** A Vercel
     reaproveita o `node_modules` entre deploys, e com ele o client gerado em
@@ -723,3 +741,10 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
 
     Na barra estreita, de 64px, abaixo de 1180px, o rodapé empilha a inicial e o sair. Lado a
     lado eles pediam 96px, e o sair vazava para fora da barra.
+
+29. **Violação de chave única dentro de `$transaction` aborta a transação inteira.** Capturar o
+    P2002 e reler, como `configuracao.ts` faz fora de transação, não funciona dentro dela: o
+    Postgres recusa qualquer comando seguinte, e a gravação do lançamento vai junto. Dentro da
+    transação do lançamento, o terceiro se resolve por `upsert` pela chave (`INSERT … ON
+    CONFLICT`), em `resolverTerceiro`. Quem precisar de "procura ou cria" dentro de uma gravação
+    de lançamento usa o mesmo caminho.

@@ -1,17 +1,21 @@
 'use server';
 
-import type { Categoria, Conta, Membro, TipoConta } from '@prisma/client';
+import type { Categoria, Conta, Membro, Terceiro, TipoConta } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { MAXIMO_DO_NOME_DO_TERCEIRO } from '@/domain/terceiro';
 import { auth } from '../auth';
 import { prisma } from '../db';
 import {
   arquivarCategoria,
+  arquivarTerceiro,
   criarCategoria,
+  criarTerceiro,
   definirQuemAbsorveSobra,
   editarCategoria,
   editarConta,
   editarMembro,
+  editarTerceiro,
   type ResultadoConfiguracao,
   criarConta,
 } from '../repositorios/configuracao';
@@ -28,6 +32,15 @@ const diaDoMes = z.number().int().min(1).max(31).nullable();
 
 /** Categoria e membro tem exatamente os mesmos dois campos editaveis por esta tela. */
 const esquemaNomeECor = z.object({ nome, cor });
+
+/** O nome do terceiro tem teto proprio: o do campo de texto de antes, para os nomes de hoje caberem. */
+const esquemaTerceiro = z.object({
+  nome: z
+    .string()
+    .trim()
+    .min(1, 'Nome obrigatório')
+    .max(MAXIMO_DO_NOME_DO_TERCEIRO, `Nome com no máximo ${MAXIMO_DO_NOME_DO_TERCEIRO} caracteres`),
+});
 
 const esquemaContaBase = z.object({
   nome,
@@ -204,6 +217,31 @@ export async function acaoArquivarCategoria(
   await exigirSessao();
   const alvo = identificador.parse(id);
   return comRevalidacao(await arquivarCategoria(alvo, booleano.parse(arquivada)));
+}
+
+export async function acaoCriarTerceiro(dados: unknown): Promise<ResultadoConfiguracao<Terceiro>> {
+  await exigirSessao();
+  const entrada = esquemaTerceiro.parse(dados);
+  return comRevalidacao(await criarTerceiro(entrada));
+}
+
+export async function acaoEditarTerceiro(
+  id: string,
+  dados: unknown,
+): Promise<ResultadoConfiguracao<Terceiro>> {
+  await exigirSessao();
+  const alvo = identificador.parse(id);
+  const entrada = esquemaTerceiro.parse(dados);
+  return comRevalidacao(await editarTerceiro(alvo, entrada));
+}
+
+export async function acaoArquivarTerceiro(
+  id: string,
+  arquivado: boolean,
+): Promise<ResultadoConfiguracao<Terceiro>> {
+  await exigirSessao();
+  const alvo = identificador.parse(id);
+  return comRevalidacao(await arquivarTerceiro(alvo, booleano.parse(arquivado)));
 }
 
 export async function acaoEditarMembro(

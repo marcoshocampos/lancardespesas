@@ -26,7 +26,7 @@ export default async function Despesas({ searchParams }: Props) {
   const termo = q?.trim() ?? '';
   const buscando = termo !== '';
 
-  const [todasAsContas, categorias, membros, linhas, parcelas, recorrentesPendentes, resultadoBusca, travadas] =
+  const [todasAsContas, categorias, membros, linhas, parcelas, recorrentesPendentes, resultadoBusca, travadas, terceiros] =
     await Promise.all([
       // Sem `where: { ativa: true }`, de proposito. Filtrar por `ativa` aqui era
       // o bug: uma conta desativada que ainda tem parcela nesta competencia
@@ -59,6 +59,12 @@ export default async function Despesas({ searchParams }: Props) {
       // Para o painel desabilitar os meses travados da Fatura e o alcance que
       // esbarraria numa trava. Com termo, o painel nao abre — nao carrega.
       buscando ? Promise.resolve([]) : carregarTravadasAoRedor(competencia),
+      // Para o campo de terceiro do painel: as sugestoes (so os nao arquivados,
+      // o painel filtra) e o aviso de nome novo ou arquivado, que precisa dos
+      // arquivados tambem. Com termo, o painel nao abre — nao carrega.
+      buscando
+        ? Promise.resolve([])
+        : prisma.terceiro.findMany({ orderBy: { nome: 'asc' }, select: { id: true, nome: true, arquivado: true } }),
     ]);
 
   // Duas listas, e nao uma. `ativa` quer dizer "nao ofereca esta conta para
@@ -132,6 +138,7 @@ export default async function Despesas({ searchParams }: Props) {
             contasDoMes={contasDoMes}
             contasAtivas={contasAtivas}
             categorias={categorias}
+            terceiros={terceiros}
             membros={membros}
             travadas={travadas}
             contaSelecionada={conta}

@@ -3,12 +3,16 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { prisma } from '../db';
 import {
   arquivarCategoria,
+  arquivarTerceiro,
   criarCategoria,
   criarConta,
+  criarTerceiro,
   definirQuemAbsorveSobra,
   editarCategoria,
+  editarTerceiro,
 } from './configuracao';
 import { criarLancamento } from './lancamento';
+import { carregarLinhasDaGrade } from './resumo';
 
 // Este teste GRAVA e APAGA no banco apontado por DATABASE_URL. Fica atras de um
 // opt-in explicito para que um `npm test` distraido nunca destrua dado real
@@ -63,6 +67,9 @@ describe.skipIf(!podeDestruir)('repositorio de configuracao', () => {
     await prisma.parcela.deleteMany();
     await prisma.rateio.deleteMany();
     await prisma.lancamento.deleteMany();
+    // Terceiro nao tem seed: no banco de teste, todo terceiro foi a suite que
+    // criou. Depois dos lancamentos, que apontam para eles.
+    await prisma.terceiro.deleteMany();
     // Sem isto, a segunda rodada colide no @unique de Categoria.nome e o caso
     // do nome duplicado passaria pelo motivo errado: o fixture, e nao a regra.
     await prisma.categoria.deleteMany({ where: { nome: { startsWith: PREFIXO } } });
@@ -217,6 +224,85 @@ describe.skipIf(!podeDestruir)('repositorio de configuracao', () => {
     // o update falhar: esta lista viria VAZIA, zero membros absorvendo a sobra
     // — exatamente o estado que a funcao existe para impedir.
     expect(await absorvedores()).toEqual([membroA]);
+  });
+
+  describe('terceiros', () => {
+    it('cria com o nome aparado e a chave', async () => {
+      const resultado = await criarTerceiro({ nome: '  Fulana   de Tal ' });
+
+      expect(resultado.ok).toBe(true);
+      if (!resultado.ok) return;
+      expect(resultado.registro.nome).toBe('Fulana de Tal');
+      expect(resultado.registro.chave).toBe('fulana de tal');
+    });
+
+    it('recusa nome repetido pela chave', async () => {
+      await criarTerceiro({ nome: 'Fulana' });
+
+      expect(await criarTerceiro({ nome: 'FULÁNA' })).toEqual({ ok: false, motivo: 'NOME_DUPLICADO' });
+    });
+
+    it('deixa renomear para outra grafia do mesmo nome', async () => {
+      const criado = await criarTerceiro({ nome: 'fulana' });
+      if (!criado.ok) throw new Error('criacao recusada');
+
+      const resultado = await editarTerceiro(criado.registro.id, { nome: 'Fulána' });
+
+      expect(resultado.ok).toBe(true);
+      if (!resultado.ok) return;
+      expect(resultado.registro.nome).toBe('Fulána');
+      expect(resultado.registro.chave).toBe('fulana');
+    });
+
+    it('recusa renomear para o nome de outro terceiro', async () => {
+      await criarTerceiro({ nome: 'Fulana' });
+      const outro = await criarTerceiro({ nome: 'Beltrana' });
+      if (!outro.ok) throw new Error('criacao recusada');
+
+      expect(await editarTerceiro(outro.registro.id, { nome: 'fulana' })).toEqual({
+        ok: false,
+        motivo: 'NOME_DUPLICADO',
+      });
+    });
+
+    it('arquiva e desarquiva', async () => {
+      const criado = await criarTerceiro({ nome: 'Fulana' });
+      if (!criado.ok) throw new Error('criacao recusada');
+
+      const arquivado = await arquivarTerceiro(criado.registro.id, true);
+      expect(arquivado.ok && arquivado.registro.arquivado).toBe(true);
+
+      const devolvido = await arquivarTerceiro(criado.registro.id, false);
+      expect(devolvido.ok && devolvido.registro.arquivado).toBe(false);
+    });
+
+    it('renomear muda o nome na grade, sem reescrever o texto antigo', async () => {
+      const resultado = await criarLancamento({
+        descricao: 'presente',
+        valorCentavos: 5000,
+        origemValor: 'POR_PARCELA',
+        dataCompra: '2026-08-01',
+        numeroParcelas: 1,
+        escopo: 'PESSOAL',
+        contaId: 'conta-c6',
+        categoriaId: (await prisma.categoria.findFirstOrThrow()).id,
+        membroId: membroA,
+        ehReembolso: true,
+        terceiroNome: 'Fulana',
+      });
+      if (!resultado.ok) throw new Error('criacao recusada');
+      const lancamento = await prisma.lancamento.findUniqueOrThrow({ where: { id: resultado.id } });
+      if (!lancamento.terceiroId) throw new Error('lancamento sem terceiro');
+
+      expect((await editarTerceiro(lancamento.terceiroId, { nome: 'Fulana de Tal' })).ok).toBe(true);
+
+      const competencia = (await prisma.parcela.findFirstOrThrow({ where: { lancamentoId: resultado.id } }))
+        .competencia;
+      const linha = (await carregarLinhasDaGrade(competencia)).find((l) => l.lancamentoId === resultado.id);
+      expect(linha?.terceiroNome).toBe('Fulana de Tal');
+      // O texto so serve a volta ao deploy anterior (spec 4.3): renomear nao o reescreve.
+      expect((await prisma.lancamento.findUniqueOrThrow({ where: { id: resultado.id } })).devedorNome).toBe('Fulana');
+    });
   });
 });
 

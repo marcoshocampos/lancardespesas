@@ -8,7 +8,8 @@ import {
   excluirLancamento,
   type EntradaLancamento,
 } from './lancamento';
-import { carregarReembolsosDaCompetencia } from './resumo';
+import { carregarLinhasDaGrade, carregarReembolsosDaCompetencia } from './resumo';
+import { buscarLancamentos } from './busca';
 
 // Este teste APAGA lancamentos, parcelas e rateios do banco apontado por
 // DATABASE_URL. Fica atras de um opt-in explicito para que um `npm test`
@@ -58,6 +59,9 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     await prisma.parcela.deleteMany();
     await prisma.rateio.deleteMany();
     await prisma.lancamento.deleteMany();
+    // Terceiro nao tem seed: no banco de teste, todo terceiro foi a suite que
+    // criou. Depois dos lancamentos, que apontam para eles.
+    await prisma.terceiro.deleteMany();
     // Varios casos criam fatura TRAVADA; sem limpar aqui, rodar a suite duas
     // vezes seguidas colide no unique(contaId, competencia) e deixa uma
     // fatura travada residual que derruba os outros casos.
@@ -202,34 +206,197 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     expect(parcelas[0]?.competencia).toBe('2026-07');
   });
 
-  it('grava a marca de reembolso e o nome de quem vai devolver', async () => {
-    const id = await criarOk({ ...entrada(), ehReembolso: true, devedorNome: '  Tia Cida  ' });
+  const comTerceiro = async (id: string) =>
+    prisma.lancamento.findUniqueOrThrow({ where: { id }, include: { terceiro: true } });
 
-    const salvo = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
+  it('liga o reembolso a um terceiro novo, com o nome aparado, e grava o texto junto', async () => {
+    const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: '  Tia   Cida  ' });
+
+    const salvo = await comTerceiro(id);
     expect(salvo.statusReembolso).toBe('PENDENTE');
-    // Trim no repositorio: espaco em volta do nome e digitacao, nao dado.
+    expect(salvo.terceiro?.nome).toBe('Tia Cida');
+    expect(salvo.terceiro?.chave).toBe('tia cida');
+    // O texto vai junto so para a volta ao deploy anterior (spec 4.3).
     expect(salvo.devedorNome).toBe('Tia Cida');
   });
 
-  it('nao grava nome de devedor quando a marca esta desligada', async () => {
-    const id = await criarOk({ ...entrada(), devedorNome: 'Tia Cida' });
+  it('reusa o terceiro de outra grafia do mesmo nome', async () => {
+    const primeiro = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Tia Cida' });
+    const segundo = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'tia cída' });
 
-    const salvo = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
-    expect(salvo.statusReembolso).toBeNull();
-    expect(salvo.devedorNome).toBeNull();
+    expect((await comTerceiro(segundo)).terceiroId).toBe((await comTerceiro(primeiro)).terceiroId);
+    expect((await comTerceiro(segundo)).devedorNome).toBe('Tia Cida');
+    expect(await prisma.terceiro.count()).toBe(1);
   });
 
-  it('limpa o devedor ao desligar a marca numa edicao', async () => {
-    const id = await criarOk({ ...entrada(), ehReembolso: true, devedorNome: 'Tia Cida' });
+  it('desarquiva o terceiro arquivado que volta a ser usado', async () => {
+    const arquivado = await prisma.terceiro.create({
+      data: { nome: 'Beltrana', chave: 'beltrana', arquivado: true },
+    });
+
+    const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Beltrana' });
+
+    expect((await comTerceiro(id)).terceiroId).toBe(arquivado.id);
+    expect((await prisma.terceiro.findUniqueOrThrow({ where: { id: arquivado.id } })).arquivado).toBe(false);
+  });
+
+  it('recusa reembolso sem terceiro, sem gravar nada', async () => {
+    await expect(
+      criarLancamento({ ...entrada(), ehReembolso: true, terceiroNome: '   ' }),
+    ).rejects.toThrow('Reembolso sem terceiro');
+
+    expect(await prisma.lancamento.count()).toBe(0);
+  });
+
+  it('nao cria terceiro quando a fatura travada recusa o lancamento', async () => {
+    await travarFatura('2026-08');
+
+    const resultado = await criarLancamento({ ...entrada(), ehReembolso: true, terceiroNome: 'Ciclana' });
+
+    expect(resultado.ok).toBe(false);
+    expect(await prisma.terceiro.count()).toBe(0);
+  });
+
+  it('ignora o terceiro quando a marca esta desligada', async () => {
+    const id = await criarOk({ ...entrada(), terceiroNome: 'Tia Cida' });
+
+    const salvo = await comTerceiro(id);
+    expect(salvo.statusReembolso).toBeNull();
+    expect(salvo.terceiroId).toBeNull();
+    expect(salvo.devedorNome).toBeNull();
+    expect(await prisma.terceiro.count()).toBe(0);
+  });
+
+  it('desfaz a ligacao ao desligar a marca numa edicao, e o terceiro fica no cadastro', async () => {
+    const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Tia Cida' });
 
     const resultado = await editarLancamento(id, 1, { ...entrada(), ehReembolso: false });
     expect(resultado.ok).toBe(true);
 
-    const salvo = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
+    const salvo = await comTerceiro(id);
     expect(salvo.statusReembolso).toBeNull();
-    // Sem isto, o nome de quem devia ficaria pendurado num lancamento comum e
+    // Sem isto, o terceiro ficaria pendurado num lancamento comum e
     // reapareceria do nada se alguem religasse a marca.
+    expect(salvo.terceiroId).toBeNull();
     expect(salvo.devedorNome).toBeNull();
+    expect(await prisma.terceiro.count()).toBe(1);
+  });
+
+  it('a grade e o A receber leem o nome do cadastro', async () => {
+    const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Tia Cida' });
+    const salvo = await comTerceiro(id);
+    const competencia = (await linhasDe(id))[0]?.competencia ?? '';
+
+    const naGrade = (await carregarLinhasDaGrade(competencia)).find((l) => l.lancamentoId === id);
+    expect(naGrade?.terceiroNome).toBe('Tia Cida');
+
+    const aReceber = (await carregarReembolsosDaCompetencia(competencia)).find((l) => l.lancamentoId === id);
+    expect(aReceber?.terceiroId).toBe(salvo.terceiroId);
+    expect(aReceber?.terceiroNome).toBe('Tia Cida');
+  });
+
+  it('a leitura ignora o terceiro de um lancamento sem a marca de reembolso', async () => {
+    const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Tia Cida' });
+    // O que o codigo velho deixaria: marca desligada, `terceiroId` para tras.
+    await prisma.lancamento.update({ where: { id }, data: { statusReembolso: null } });
+    expect((await comTerceiro(id)).terceiroId).not.toBeNull();
+    const competencia = (await linhasDe(id))[0]?.competencia ?? '';
+
+    const naGrade = (await carregarLinhasDaGrade(competencia)).find((l) => l.lancamentoId === id);
+    expect(naGrade?.terceiroNome).toBeNull();
+
+    const achados = await buscarLancamentos('tia cida', competencia);
+    expect(achados.itens.find((i) => i.lancamentoId === id)).toBeUndefined();
+  });
+
+  it('dividir ao editar o terceiro: o pedaco novo fica com o novo, o original com o antigo', async () => {
+    const id = await criarOk({ ...entrada(), numeroParcelas: 4, ehReembolso: true, terceiroNome: 'Tia Cida' });
+    const antigo = (await comTerceiro(id)).terceiroId;
+
+    const resultado = await editarLancamento(
+      id,
+      1,
+      { ...entrada(), numeroParcelas: 4, ehReembolso: true, terceiroNome: 'Beltrana' },
+      'ESTA_E_SEGUINTES',
+      2,
+    );
+    expect(resultado.ok).toBe(true);
+
+    const pedacos = await prisma.lancamento.findMany({
+      include: { terceiro: true },
+      orderBy: { parcelaInicial: 'asc' },
+    });
+    expect(pedacos).toHaveLength(2);
+    expect(pedacos[0]?.id).toBe(id);
+    expect(pedacos[0]?.terceiroId).toBe(antigo);
+    expect(pedacos[1]?.terceiro?.nome).toBe('Beltrana');
+    expect(pedacos[1]?.terceiroId).not.toBe(antigo);
+  });
+
+  it('nao cria terceiro quando a fatura travada recusa a edicao', async () => {
+    const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Tia Cida' });
+    await travarFatura('2026-08');
+
+    const resultado = await editarLancamento(id, 1, {
+      ...entrada(),
+      ehReembolso: true,
+      terceiroNome: 'Ciclana',
+    });
+
+    expect(resultado.ok).toBe(false);
+    expect(await prisma.terceiro.count()).toBe(1);
+  });
+
+  it('so esta mantem o terceiro do original sem pedir o nome', async () => {
+    const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
+    const { terceiroId } = await comTerceiro(id);
+
+    // Sem `terceiroNome`, como o painel manda com o campo desabilitado.
+    const resultado = await editarLancamento(
+      id,
+      1,
+      { ...entrada(), numeroParcelas: 3, valorCentavos: 2600 },
+      'SO_ESTA',
+      2,
+    );
+    expect(resultado.ok).toBe(true);
+
+    const pedacos = await prisma.lancamento.findMany();
+    expect(pedacos).toHaveLength(3);
+    for (const pedaco of pedacos) expect(pedaco.terceiroId).toBe(terceiroId);
+  });
+
+  it('so esta muda o valor de um reembolso antigo sem terceiro sem exigir o nome', async () => {
+    const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
+    // O reembolso de antes do terceiro obrigatorio: marca ligada, terceiro nenhum.
+    await prisma.lancamento.update({ where: { id }, data: { terceiroId: null, devedorNome: null } });
+
+    const resultado = await editarLancamento(
+      id,
+      1,
+      { ...entrada(), numeroParcelas: 3, valorCentavos: 2600 },
+      'SO_ESTA',
+      2,
+    );
+    expect(resultado.ok).toBe(true);
+
+    const pedacos = await prisma.lancamento.findMany();
+    expect(pedacos).toHaveLength(3);
+    for (const pedaco of pedacos) {
+      expect(pedaco.statusReembolso).toBe('PENDENTE');
+      expect(pedaco.terceiroId).toBeNull();
+    }
+  });
+
+  it('dividir um reembolso leva o terceiro para os pedacos', async () => {
+    const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
+    const { terceiroId } = await comTerceiro(id);
+
+    expect((await excluirLancamento(id, 1, 'SO_ESTA', 2)).ok).toBe(true);
+
+    const pedacos = await prisma.lancamento.findMany();
+    expect(pedacos).toHaveLength(3);
+    for (const pedaco of pedacos) expect(pedaco.terceiroId).toBe(terceiroId);
   });
 
   /** O recebido de cada parcela do lancamento, na ordem do numero. */
@@ -243,7 +410,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   }
 
   it('marcar uma parcela como recebida nao marca as outras do mesmo lancamento', async () => {
-    const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true });
+    const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
 
     expect((await marcarReembolso(id, 1, 2, true)).ok).toBe(true);
 
@@ -263,7 +430,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('marca uma parcela como recebida, e de volta para pendente', async () => {
-    const id = await criarOk({ ...entrada(), ehReembolso: true, devedorNome: 'Tia Cida' });
+    const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Tia Cida' });
 
     expect((await marcarReembolso(id, 1, 1, true)).ok).toBe(true);
     expect(await recebidas(id)).toEqual([true]);
@@ -274,7 +441,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('preserva o recebido de cada parcela ao editar o lancamento', async () => {
-    const reembolso = { ...entrada(), numeroParcelas: 3, ehReembolso: true, devedorNome: 'Tia Cida' };
+    const reembolso = { ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' };
     const id = await criarOk(reembolso);
     expect((await marcarReembolso(id, 1, 2, true)).ok).toBe(true);
 
@@ -290,7 +457,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('limpa o recebido das parcelas ao desligar a marca numa edicao', async () => {
-    const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true });
+    const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true, terceiroNome: 'Tia Cida' });
     expect((await marcarReembolso(id, 1, 1, true)).ok).toBe(true);
 
     const resultado = await editarLancamento(id, 2, { ...entrada(), numeroParcelas: 2 });
@@ -302,7 +469,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('marcar como recebido nao mexe no valor nem nas parcelas', async () => {
-    const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true });
+    const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
     const antes = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
     const parcelasAntes = await prisma.parcela.findMany({ where: { lancamentoId: id }, orderBy: { numero: 'asc' } });
 
@@ -317,7 +484,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('recusa a segunda marcacao concorrente em vez de sobrescrever', async () => {
-    const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true });
+    const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true, terceiroNome: 'Tia Cida' });
 
     const primeira = await marcarReembolso(id, 1, 1, true);
     // Outra parcela, mesmo lancamento: o lock e do lancamento, como em toda
@@ -343,7 +510,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('marcar parcela que nao existe falha sem gastar a versao', async () => {
-    const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true });
+    const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true, terceiroNome: 'Tia Cida' });
 
     await expect(marcarReembolso(id, 1, 5, true)).rejects.toThrow();
 
@@ -687,6 +854,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
       numeroParcelas: 3,
       competenciaManual: '2026-10',
       ehReembolso: true,
+      terceiroNome: 'Tia Cida',
     });
     expect((await marcarReembolso(id, 1, 3, true)).ok).toBe(true);
 
@@ -699,6 +867,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
         valorCentavos: 3000,
         competenciaManual: '2026-10',
         ehReembolso: true,
+        terceiroNome: 'Tia Cida',
       },
       'ESTA_E_SEGUINTES',
       2,
@@ -932,13 +1101,33 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
       competenciaManual: '2026-10',
       escopo: 'CONJUNTO' as const,
       ehReembolso: true,
-      devedorNome: 'Tia Cida',
+      terceiroNome: 'Tia Cida',
     };
     const id = await criarOk(conjunto);
     const antes = await fotografia();
 
     // A tela manda a pessoa mesmo em conjunto; o que vale e o membro gravado, nulo.
     const resultado = await editarLancamento(id, 1, conjunto, 'ESTA_E_SEGUINTES', 3);
+
+    expect(resultado).toEqual({ ok: true });
+    expect(await fotografia()).toEqual(antes);
+  });
+
+  it('sem mudar nada nao divide, mesmo com o texto antigo em outra grafia', async () => {
+    const reembolso = {
+      ...entrada(),
+      numeroParcelas: 4,
+      competenciaManual: '2026-10',
+      ehReembolso: true,
+      terceiroNome: 'Tia Cida',
+    };
+    const id = await criarOk(reembolso);
+    // Um lancamento migrado guarda a grafia que tinha; o terceiro ficou com a
+    // mais usada. Quem diz se o terceiro mudou e o id, nao o texto.
+    await prisma.lancamento.update({ where: { id }, data: { devedorNome: 'tia cida' } });
+    const antes = await fotografia();
+
+    const resultado = await editarLancamento(id, 1, reembolso, 'ESTA_E_SEGUINTES', 3);
 
     expect(resultado).toEqual({ ok: true });
     expect(await fotografia()).toEqual(antes);

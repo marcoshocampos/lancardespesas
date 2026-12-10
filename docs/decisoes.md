@@ -330,7 +330,7 @@ lançamento.
 **A edição preserva o recebido pelo número da parcela**, como já preservava o cancelamento:
 `gravarFilhos` recria as parcelas do zero, e sem isso corrigir a descrição faria quem já
 devolveu voltar a dever. Desligar a marca de reembolso apaga o recebido junto, como apaga o
-devedor.
+terceiro.
 
 Ser reembolso tira do gasto, devolvida a parcela ou não. Receber não transforma a despesa em
 gasto do casal: só encerra a cobrança daquele mês.
@@ -896,3 +896,112 @@ descartado.
 
 **Alternativa descartada:** `localStorage`, como a marca de conferido. Lá o custo é uma caixinha
 que tica meio segundo depois; aqui seria um salto de layout.
+
+## O total de cada terceiro é do mês, no Resumo
+
+**Onde:** `agruparPorTerceiro` em `src/domain/a-receber.ts`, e `secao-a-receber.tsx`.
+
+**Decisão do usuário, 2026-12-09.** A seção *A receber de terceiros* passa a agrupar por terceiro,
+e cada grupo mostra o em aberto do mês. A dívida continua sem passar para o mês seguinte, como já
+decidia *A seção "A receber" não guarda data, e não atravessa meses*.
+
+**Alternativa descartada:** uma tela própria com o acumulado de todos os meses de cada terceiro.
+Exigiria guardar a data do recebimento e carregar saldo entre competências, e o casal cobra olhando
+o mês.
+
+## Terceiro obrigatório no reembolso
+
+**Decisão do usuário, 2026-12-09.** Com a marca *Alguém vai devolver* ligada, o painel e o
+servidor recusam o reembolso sem terceiro. Assim o grupo *Sem terceiro* do Resumo não cresce:
+só tem os reembolsos antigos, que continuam válidos até serem editados.
+
+**A exceção é o alcance *só esta*:** mudar só o valor de uma parcela copia o terceiro do original,
+nulo inclusive. Exigir o nome ali travaria a correção de um valor num reembolso antigo, que não
+mexe em quem vai devolver.
+
+## A junção de grafias é só a automática
+
+**Decisão do usuário, 2026-12-09.** Maiúscula, acento e espaço juntam, pela chave: "Fulana",
+"fulana" e "  FULÂNA " são um terceiro. Apelido e nome completo ("Tia Cida" e "Aparecida")
+ficam **dois terceiros**.
+
+**Alternativa descartada:** uma ação *Juntar com…* em Configurações. Reapontar lançamentos de um
+terceiro para outro, com a lixeira e as faturas travadas no meio, é uma operação grande para um
+caso que o casal resolve arquivando um dos dois. **Não a reintroduza** sem o usuário pedir.
+
+## O terceiro novo nasce do painel, pelo campo com sugestões
+
+**Decisão do usuário, 2026-12-09.** O campo *Quem vai devolver* sugere os cadastrados, e o nome
+que não existe nasce junto com o lançamento, com o aviso *Novo: será cadastrado ao salvar*.
+
+**Alternativa descartada:** uma lista fechada com *Novo terceiro…*. Ela cria o terceiro antes de
+o lançamento ser salvo, e a pessoa que desiste do painel deixa um terceiro órfão no cadastro.
+
+## O campo de terceiro continua não controlado
+
+**Onde:** o campo *Quem vai devolver*, em `src/components/despesas/painel-lancamento.tsx`.
+
+As sugestões vêm do `<datalist>` do navegador, e o aviso de *novo* ou *arquivado* lê o que foi
+digitado pelo `onInput`, sem passar a controlar o campo. A exceção da categoria controlada
+(*O seletor de categoria é controlado, e só ele*) continua sendo a única: aquele seletor precisa
+refletir a mudança de escopo de fora, e este campo não depende de nada que não seja ele.
+
+## `devedorNome` continua gravado até o bloco 3
+
+**Onde:** `camposDeReembolso` em `src/server/repositorios/lancamento.ts`.
+
+A coluna só sai com o bloco 3, que mexe nesta mesma ligação. Até lá o código novo **não lê mais** o
+texto, mas **continua gravando** nele o nome do terceiro, junto com o `terceiroId`. É o que deixa
+voltar ao deploy anterior pela Vercel sem perder os nomes dos lançamentos salvos depois desta
+publicação. `semMudanca` deixa a coluna fora da comparação: ela é cópia, e quem diz se o terceiro
+mudou é o `terceiroId`. Renomear um terceiro **não reescreve** o texto.
+
+**O limite da volta.** `ligar_terceiros()` só liga reembolso com `terceiroId` nulo. O código velho,
+que continua no ar entre o `migrate deploy` e o push, ou depois de uma volta pela Vercel, pode
+editar um reembolso que já tem terceiro: a linha **mantém a ligação antiga**, mesmo que a edição
+tenha trocado o nome ou desligado a marca. A nova chamada de `ligar_terceiros()` na migration do
+bloco 3 **não conserta isso**, porque só olha o que está sem terceiro. Por isso, **mantenha curta**
+a janela entre a migration em produção e o push, e não crie nem edite reembolso nela: o código
+velho que **cria ou divide** um reembolso também o deixa sem ligação (o `create` e o `separar` dele
+não conhecem `terceiroId`), e a linha aparece em *Sem terceiro* até alguém editar. Passo
+**opcional**, com a palavra do usuário: `SELECT ligar_terceiros()` uma vez em produção depois do
+push (e de novo depois de uma volta pela Vercel); é idempotente e só toca reembolso com nome e sem
+terceiro.
+
+**Não apague `devedorNome` antes do bloco 3**, nem tire a gravação do texto "porque ninguém mais o
+lê".
+
+## A regra da chave existe duas vezes, no domínio e em SQL
+
+**Onde:** `chaveDoTerceiro` em `src/domain/terceiro.ts` e a função `chave_terceiro` da migration
+`20261210120000_terceiros`.
+
+A migration precisa ligar no banco os nomes que já existiam, e fazer isso no app seria carregar o
+cadastro inteiro para a memória só para a migração. Então a regra mora em SQL também, e um teste de
+banco (`repositorios/terceiro.test.ts`) compara as duas numa lista de nomes. Mudou uma, muda a
+outra. **Não "reuse" uma só**: o domínio é puro e não fala com o banco, e a migration não
+roda TypeScript.
+
+**Limitação conhecida, aceita pelo usuário em 2026-12-10.** O `\s` do Postgres segue o *locale* do
+banco, e o do JavaScript é um conjunto fixo. Os dois só discordam em alguns caracteres invisíveis
+**no meio** de um nome: U+FEFF, U+2007 e U+202F. Num nome assim, a chave da migration
+difere da do app, e um segundo terceiro de aparência idêntica pode surgir. O `.trim()` do zod, no
+servidor, já tira esses três das pontas. **U+0085** (NEL) é à parte: não é espaço no JavaScript,
+então nem `trim()` nem `\s` o reconhecem, e ele pode divergir **também nas pontas**. O usuário escolheu **aceitar e documentar**, e não
+mudar a migration, que já passou pela branch de teste e tem de ir para produção como foi testada.
+Se o caso aparecer, arquive um dos dois na lista de Terceiros.
+
+## O terceiro se resolve por `upsert`, e não por procura e criação
+
+**Onde:** `resolverTerceiro` em `src/server/repositorios/terceiro.ts`, chamado por
+`terceiroDaEntrada` em `lancamento.ts`.
+
+Dentro da transação do lançamento, duas pessoas salvando o mesmo nome novo dão uma violação da
+chave única, e o Postgres aborta a transação inteira: capturar e reler, como `configuracao.ts`
+faz fora de transação, não funciona (armadilha 29 de [`arquitetura.md`](arquitetura.md)). O
+`upsert` pela chave vira `INSERT … ON CONFLICT`, atômico. O terceiro só é resolvido **depois das
+recusas** da gravação, para uma fatura travada não deixar terceiro órfão; e, quando acha um
+arquivado, desarquiva.
+
+**Alternativa descartada:** procurar e, se não achou, criar. Corre bem até dois salvamentos
+simultâneos do mesmo nome, e aí perde o lançamento de um dos dois.

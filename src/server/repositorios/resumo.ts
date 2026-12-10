@@ -31,8 +31,11 @@ export type LinhaGrade = {
   contaId: string;
   contaNome: string;
   ehReembolso: boolean;
-  /** Quem vai devolver. Null tambem quando ehReembolso e true e ninguem anotou o nome. */
-  devedorNome: string | null;
+  /**
+   * O nome do terceiro do cadastro. Null em lancamento comum e em reembolso
+   * antigo, gravado antes de o terceiro ser obrigatorio, sem nome.
+   */
+  terceiroNome: string | null;
 };
 
 const PARCELA_VISIVEL = { cancelada: false, lancamento: { deletadoEm: null } };
@@ -110,6 +113,7 @@ export async function carregarLinhasDaGrade(
           membro: { select: { nome: true } },
           categoria: { select: { nome: true } },
           conta: { select: { nome: true } },
+          terceiro: { select: { nome: true } },
         },
       },
     },
@@ -139,7 +143,9 @@ export async function carregarLinhasDaGrade(
     contaId: p.lancamento.contaId,
     contaNome: p.lancamento.conta.nome,
     ehReembolso: p.lancamento.statusReembolso !== null,
-    devedorNome: p.lancamento.devedorNome,
+    // So reembolso mostra o terceiro: o codigo velho pode desligar a marca e deixar o id.
+    terceiroNome:
+      p.lancamento.statusReembolso !== null ? (p.lancamento.terceiro?.nome ?? null) : null,
   }));
 }
 
@@ -154,8 +160,9 @@ export type LinhaAReceber = {
   escopo: 'PESSOAL' | 'CONJUNTO';
   /** Quem pagou. `null` em lancamento de conjunto. */
   membroNome: string | null;
-  /** Quem vai devolver. `null` quando ninguem anotou. */
-  devedorNome: string | null;
+  /** O terceiro que vai devolver. `null` em reembolso antigo sem terceiro. */
+  terceiroId: string | null;
+  terceiroNome: string | null;
   /** Se ja devolveram ESTA parcela. Num parcelado, cada mes tem o seu. */
   recebido: boolean;
   contaNome: string;
@@ -193,7 +200,8 @@ export async function carregarReembolsosDaCompetencia(
           descricao: true,
           numeroParcelas: true,
           escopo: true,
-          devedorNome: true,
+          terceiroId: true,
+          terceiro: { select: { nome: true } },
           membro: { select: { nome: true } },
           conta: { select: { nome: true } },
         },
@@ -211,7 +219,8 @@ export async function carregarReembolsosDaCompetencia(
     numeroParcelas: p.lancamento.numeroParcelas,
     escopo: p.lancamento.escopo,
     membroNome: p.lancamento.membro?.nome ?? null,
-    devedorNome: p.lancamento.devedorNome,
+    terceiroId: p.lancamento.terceiroId,
+    terceiroNome: p.lancamento.terceiro?.nome ?? null,
     // Da parcela, e nao do lancamento: lido do lancamento, receber outubro
     // aparecia como recebido em todos os meses do parcelado.
     recebido: p.reembolsoRecebido,

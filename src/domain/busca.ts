@@ -19,7 +19,8 @@ export type Busca = {
 /** O minimo de um lancamento que a busca precisa olhar. */
 export type CandidatoDaBusca = {
   descricao: string;
-  devedorNome: string | null;
+  /** O nome do terceiro do cadastro, quando o lancamento e reembolso e tem um. */
+  terceiroNome: string | null;
   /** Todas as parcelas, canceladas inclusive: o total da compra e a soma de todas. */
   parcelas: readonly { valorCentavos: number; cancelada: boolean }[];
 };
@@ -71,7 +72,7 @@ export function correspondeABusca(busca: Busca, candidato: CandidatoDaBusca): bo
 }
 
 function casaPorTexto(busca: Busca, candidato: CandidatoDaBusca): boolean {
-  const texto = normalizarTexto(`${candidato.descricao} ${candidato.devedorNome ?? ''}`);
+  const texto = normalizarTexto(`${candidato.descricao} ${candidato.terceiroNome ?? ''}`);
   return busca.palavras.every((palavra) => texto.includes(palavra));
 }
 

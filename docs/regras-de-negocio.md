@@ -338,12 +338,37 @@ travada junto com o fechamento do mês, para que o passado pare de mudar.
 
 ## 6. Reembolso de terceiro
 
-Marca o lançamento como algo que alguém de fora vai devolver. Guarda o nome do devedor e o
-status.
+Marca o lançamento como algo que alguém de fora vai devolver. Aponta para um **terceiro** do
+cadastro e guarda o status.
 
 - **Entra na fatura.** O dinheiro saiu da conta de vocês; ignorar isso quebraria a conferência.
 - **Sai dos relatórios de gasto do casal.** Não é gasto de vocês.
 - Aparece em "A receber" enquanto estiver pendente.
+
+### O terceiro
+
+Quem vai devolver é um **terceiro**, um cadastro como o da categoria, mas sem cor.
+
+- **O cadastro.** Cada terceiro tem o **nome**, como é exibido (aparado nas pontas, espaços do
+  meio reduzidos a um, maiúscula e acento como foram digitados, até 80 caracteres), a **chave** e
+  o estado de **arquivado**. A chave é o nome sem acento e sem caixa, e é ela que decide se dois
+  nomes são o mesmo terceiro: "Fulana", "fulana" e "  FULÂNA " são um só. Não há cor, porque o
+  nome não aparece em gráfico. **Não se exclui um terceiro**: arquivar tira das sugestões do
+  painel, e os lançamentos que apontam para ele continuam mostrando o nome.
+- **Obrigatório com a marca ligada.** Reembolso sem o nome de quem vai devolver é recusado, no
+  painel (*Diga quem vai devolver.*) e no servidor. A exceção é o alcance **só esta**: mudar
+  só o valor de uma parcela não exige terceiro, e o pedaço copia o do original, nulo
+  inclusive. O mesmo vale para os pedaços que `separar` cria fora do alcance editado.
+- **Resolver o nome digitado.** Ao salvar, o servidor procura o nome pela chave, **arquivados
+  incluídos**. Achou, usa esse terceiro, e desarquiva se estava arquivado. Não achou, cria o
+  terceiro junto com o lançamento, com o nome como digitado. Isso só acontece **depois das
+  recusas** da gravação: uma fatura travada que recusa o lançamento não deixa terceiro órfão.
+- **Renomear e arquivar** são em Configurações → Terceiros. Renomear muda o nome em todo
+  lugar, porque os lançamentos apontam para o terceiro e não guardam o nome. Nome repetido pela
+  chave é recusado; corrigir só a grafia do próprio nome é permitido.
+- **Desligar a marca** desfaz a ligação com o terceiro, que continua no cadastro.
+- **Reembolso antigo sem nome** fica **sem terceiro**: continua válido, abre com o campo vazio e
+  cai no grupo *Sem terceiro* do Resumo. Para salvar uma edição dele, o painel pede o nome.
 
 ### Onde ele aparece no Resumo
 
@@ -384,7 +409,7 @@ desmarcar uma não desmarca as outras. Ver [`decisoes.md`](decisoes.md).
 
 - **Editar o lançamento preserva o recebido de cada parcela**, pelo número dela, como preserva
   o cancelamento. Corrigir a descrição não faz quem já devolveu voltar a dever
-- **Desligar a marca de reembolso apaga o recebido de todas as parcelas**, como apaga o devedor
+- **Desligar a marca de reembolso apaga o recebido de todas as parcelas**, como apaga o terceiro
 
 Marcar como recebido **não altera valor nenhum, em lugar nenhum**. O lançamento já está fora
 do gasto do casal e dentro do `Somado` nos dois estados: ou alguém ainda vai devolver, ou já
@@ -398,7 +423,12 @@ coluna nova para informação que ninguém consultaria. Ver [`decisoes.md`](deci
 ### A seção *A receber de terceiros*
 
 Fica no Resumo, logo abaixo da matriz, e lista os reembolsos **daquela competência**: o que
-foi, quanto, quem pagou, quem vai devolver, e um interruptor **Recebido**.
+foi, quanto, quem pagou, e um interruptor **Recebido**, **agrupados por terceiro**.
+
+- **Um grupo por terceiro**, em ordem alfabética, com o grupo *Sem terceiro* por último (só se
+  houver reembolso antigo sem nome). Cada grupo mostra **quanto está em aberto** e, quando parte
+  já foi devolvida, **de quanto**. A segunda linha do item é *pago por ‹quem› no ‹conta›*, sem
+  repetir o nome, que já está no grupo.
 
 - **Não aparece em mês sem reembolso.** Sem nada a receber, o `Somado` fecha com a soma dos
   *Cabe a*, e uma seção vazia permanente sugeriria uma lacuna inexistente
@@ -409,7 +439,7 @@ foi, quanto, quem pagou, quem vai devolver, e um interruptor **Recebido**.
 
 Marcar passa pelo **lock otimista** como qualquer gravação de lançamento: são duas pessoas no
 mesmo mês. Marcar um lançamento que **não é** reembolso é recusado — criaria reembolso pela
-porta dos fundos, sem devedor e sem ninguém ter pedido.
+porta dos fundos, sem terceiro e sem ninguém ter pedido.
 
 ---
 
@@ -576,7 +606,7 @@ de conta ligado não a restringe. Termo vazio, ou só de espaços, não busca.
 Um lançamento corresponde por **texto ou por valor**:
 
 - **Texto:** todas as palavras do termo, em qualquer ordem, aparecem na descrição ou no nome do
-  terceiro, sem diferença de acento nem de caixa. Categoria, conta e pessoa não entram.
+  terceiro (o nome do cadastro), sem diferença de acento nem de caixa. Categoria, conta e pessoa não entram.
 - **Valor:** se o termo tem forma de valor (`89,90`, `R$ 89,90`, `89`, `1.025,51`), o valor
   exato, **sem sinal**, de uma parcela não cancelada ou do total — a soma de todas as parcelas,
   canceladas inclusive. `89.90`, com ponto, é ambíguo e vale só como texto. Texto com número no
@@ -630,7 +660,7 @@ inteiro é o botão que minimiza ou abre.
 - Lançar numa seção minimizada não a abre; a contagem e o subtotal mudam. Filtro por conta e
   busca não interferem.
 
-**Terceiro na linha.** O lançamento de reembolso com o nome do devedor preenchido mostra o nome
-depois da descrição, como `presente 03/10 - Fulana`, com o selo *a receber* ao lado. É só
+**Terceiro na linha.** O lançamento de reembolso com terceiro mostra o nome dele, lido do
+cadastro, depois da descrição, como `presente 03/10 - Fulana`, com o selo *a receber* ao lado. É só
 exibição: a descrição gravada não muda, a linha conferida risca o nome junto, e a descrição longa
-continua quebrando em duas linhas, sem reticências. Sem nome, a linha fica como era.
+continua quebrando em duas linhas, sem reticências. Renomear o terceiro em Configurações muda a linha. Sem terceiro, a linha fica como era.

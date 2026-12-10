@@ -313,3 +313,32 @@ Feito na branch `total-secoes-e-terceiro`, antes do merge. O `npm run dev` roda 
 - [ ] Estreite a janela para uns 1100px: a barra fica só com ícones, e no rodapé o tema, a
       inicial e o sair aparecem um embaixo do outro, todos dentro da barra.
 - [ ] Exclua o lançamento de teste, **todas as parcelas**.
+
+## Passo 16 — Terceiros como cadastro
+
+Feito **em produção (Vercel), logo depois do push**, como na spec (§7): a migration já está
+aplicada e o código novo no ar. **A primeira parte só vale logo depois da migration**, enquanto a
+lista de Terceiros ainda é a que ela montou: é a primeira coisa a olhar. Use só o lançamento e o
+terceiro de teste deste passo, nunca uma linha real. (Se preferir conferir localmente antes, a
+ordem é `migrate deploy`, Passo 16 local com `npm run dev`, e só então merge e push, sem ninguém
+criar nem editar reembolso no app publicado nesse meio-tempo.)
+
+- [ ] Em **Configurações → Terceiros**: a lista tem os nomes que já existiam nos reembolsos.
+      Procure a mesma pessoa em duas grafias que a junção automática não pegou (apelido e nome
+      completo): se houver, anote. Dá para arquivar uma, e os lançamentos dela continuam com o
+      nome.
+- [ ] No **Resumo** de um mês com reembolso: a seção *A receber de terceiros* aparece agrupada
+      por terceiro, em ordem alfabética, cada grupo com o em aberto; a soma dos grupos bate com o
+      cabeçalho da seção. Um reembolso antigo sem nome, se houver, fica no grupo *Sem terceiro*,
+      por último.
+- [ ] No **Despesas**, abra um reembolso existente: o campo *Quem vai devolver* mostra o nome.
+      Digite o mesmo nome com outra caixa: nenhum aviso aparece.
+- [ ] Crie um lançamento de teste de terceiro com o nome **Teste Terceiro**: as sugestões
+      aparecem ao digitar; o aviso *Novo: será cadastrado ao salvar* aparece; salve. A linha
+      mostra "descrição - Teste Terceiro", e o terceiro aparece em Configurações.
+- [ ] Tente salvar um reembolso com o campo vazio: o painel recusa com *Diga quem vai devolver.*
+- [ ] Em Configurações, renomeie *Teste Terceiro* para *Teste Terceiro 2*: a linha da grade e o
+      grupo do Resumo mudam. Arquive-o: ele some das sugestões do painel; digite o nome dele num
+      reembolso e veja o aviso *Arquivado: volta para a lista ao salvar*.
+- [ ] Exclua o lançamento de teste, **todas as parcelas**, e deixe *Teste Terceiro 2* arquivado
+      (não há como excluir terceiro).

@@ -1,9 +1,30 @@
 # Estado do projeto
 
-Atualizado em 2026-12-09. Este arquivo responde "onde paramos" para quem chega agora —
+Atualizado em 2026-12-10. Este arquivo responde "onde paramos" para quem chega agora —
 inclusive uma sessão nova de agente, que não tem memória da conversa anterior.
 
 ## Onde estamos
+
+**Em 2026-12-10 o bloco 2 (terceiros como cadastro e o A receber agrupado) entrou na `main` e
+foi publicado, com migration.** Falta o usuário conferi-lo na tela, pelo Passo 16 abaixo. Quem vai
+devolver um reembolso deixa de ser texto livre: vira o cadastro `Terceiro`, em Configurações, e o
+lançamento aponta para um; a seção *A receber de terceiros* do Resumo passa a agrupar por
+terceiro, com o em aberto de cada um. A migration `20261210120000_terceiros` só soma (tabela,
+coluna e duas funções SQL, e liga os nomes de hoje), e foi para produção com `prisma migrate
+deploy` **antes** do push, **com a palavra do usuário** (armadilha 23 de
+[`arquitetura.md`](arquitetura.md)). `devedorNome` continua gravado até o bloco 3. **Numa volta
+pela Vercel, mantenha curta a janela do código velho no ar, e não crie nem edite reembolso nela:**
+o código velho, no ar depois da migration ou numa volta pela Vercel, que edite um reembolso já
+ligado a um terceiro deixa a linha com a ligação antiga, e o que cria ou divide um reembolso o
+deixa sem ligação (aparece em *Sem terceiro*; um `SELECT ligar_terceiros()` opcional em produção
+depois do push, com a palavra do usuário, religa esses: é idempotente e só toca o que está sem
+terceiro). Já a ligação antiga não se conserta, porque a chamada de `ligar_terceiros()` do
+bloco 3 só liga o que está sem terceiro, então não repara isso (ver *`devedorNome` continua
+gravado até o bloco 3* em [`decisoes.md`](decisoes.md)). O desenho está em
+[`specs/2026-12-09-terceiros-como-cadastro-design.md`](specs/2026-12-09-terceiros-como-cadastro-design.md),
+e a conferência na tela, que é do usuário, no Passo 16 de
+[`verificacao-visual.md`](verificacao-visual.md). **O próximo é o bloco 3**, dividir um
+lançamento entre vários terceiros, que também apaga `devedorNome`.
 
 **Em 2026-12-09 o bloco 1 (total por pessoa, seções minimizáveis e terceiro na linha) entrou
 na `main` e foi publicado, sem migration**, depois de conferido na tela pelo usuário. O cartão do Resumo e a faixa do Despesas
@@ -14,8 +35,7 @@ sempre à vista, e o rodapé dela não vaza mais da barra estreita abaixo de 118
 O desenho está em
 [`specs/2026-12-09-total-secoes-e-terceiro-design.md`](specs/2026-12-09-total-secoes-e-terceiro-design.md),
 e o roteiro da conferência no Passo 15 de
-[`verificacao-visual.md`](verificacao-visual.md). **O próximo é o bloco 2, terceiros como
-cadastro**; a ordem dos quatro blocos está na seção 1 da spec.
+[`verificacao-visual.md`](verificacao-visual.md). A ordem dos quatro blocos está na seção 1 da spec.
 
 **Em 2026-12-09 as melhorias da tela entraram na `main` e foram publicadas, sem migration.**
 Falta o usuário conferi-las na tela. São quatro ajustes só da camada de tela: a coluna e o campo de data
@@ -26,7 +46,7 @@ está em [`specs/2026-12-06-melhorias-da-tela-design.md`](specs/2026-12-06-melho
 e a conferência na tela, que é do usuário, no passo *Melhorias da tela* de
 [`verificacao-visual.md`](verificacao-visual.md). Dividir um lançamento entre vários terceiros ficou
 de fora de propósito (muda o modelo e encosta no reembolso e nos totais do Resumo): é o bloco 3 da
-ordem que está na seção 1 da spec `2026-12-09`, e o bloco 2, terceiros como cadastro, vem antes.
+ordem que está na seção 1 da spec `2026-12-09`, depois do bloco 2, terceiros como cadastro.
 
 **Em 2026-11-20 a trava por parcela entrou na `main` e foi publicada.** A migration
 `20261119120000_faixa_de_parcelas` (`Lancamento.parcelaInicial`, padrão 1, e `parcelaFinal`,
@@ -127,21 +147,21 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 255 passando e 71 pulados.** Saída literal:
+**`npm test` hoje: 273 passando e 102 pulados.** Saída literal:
 
 ```
- Test Files  18 passed | 5 skipped (23)
-      Tests  255 passed | 71 skipped (326)
+ Test Files  20 passed | 6 skipped (26)
+      Tests  273 passed | 102 skipped (375)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-09**: `326 passed
-(326)`, os 255 de cima mais os 71 de banco. Ela rodou depois de a branch de teste nova do Neon ser
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-10**: `375 passed
+(375)`, os 273 de cima mais os 102 de banco. Ela rodou depois de a branch de teste nova do Neon ser
 esvaziada pelo procedimento da armadilha 19 de [`arquitetura.md`](arquitetura.md).
 
-Os 71 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em cinco
-arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (8),
-`repositorios/lancamento.test.ts` (51), `repositorios/recorrente.test.ts` (7) e
-`repositorios/resumo.test.ts` (1). Eles rodam com
+Os 102 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em seis
+arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (14),
+`repositorios/lancamento.test.ts` (63), `repositorios/recorrente.test.ts` (7),
+`repositorios/resumo.test.ts` (1) e `repositorios/terceiro.test.ts` (13). Eles rodam com
 `npm run test:banco`; a seção sobre isso está mais abaixo. Ficam fora do `npm test` de
 propósito, para que a suíte rápida continue sem rede e sem banco.
 

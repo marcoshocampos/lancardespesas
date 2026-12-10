@@ -9,12 +9,15 @@
  *
  * O "criar" grava pelo repositorio real, entao as parcelas e o rateio saem do
  * mesmo caminho que a aplicacao usa. Os ids ficam em um arquivo ao lado; o
- * "limpar" apaga exatamente esses ids e nada mais.
+ * "limpar" apaga exatamente esses ids e nada mais. Isso inclui os terceiros que
+ * o "criar" cadastrou (nome que ainda nao existia): saem junto, desde que
+ * nenhum lancamento, apagado ou nao, ainda aponte para eles.
  */
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prisma } from '../src/server/db';
 import { criarLancamento, type EntradaLancamento } from '../src/server/repositorios/lancamento';
+import { acharTerceiro } from '../src/server/repositorios/terceiro';
 
 const ARQUIVO_IDS = join(import.meta.dirname, '.dados-ficticios-ids.json');
 
@@ -77,6 +80,8 @@ async function criar(): Promise<void> {
   };
 
   const ids: string[] = [];
+  // So os terceiros que o script cadastrou: o que ja existia nao e dele para apagar.
+  const terceiros: string[] = [];
 
   for (const s of SEMENTES) {
     const entrada: EntradaLancamento = {
@@ -89,24 +94,23 @@ async function criar(): Promise<void> {
       contaId: s.conta,
       categoriaId: acharCategoria(s.categoria),
       ...(s.dono === 'CONJUNTO' ? {} : { membroId: s.dono === 'A' ? membroA.id : membroB.id }),
+      ...(s.reembolso ? { ehReembolso: true, terceiroNome: s.reembolso } : {}),
     };
 
+    const jaExistia = s.reembolso ? await acharTerceiro(prisma, s.reembolso) : null;
     const resultado = await criarLancamento(entrada);
     if (!resultado.ok) {
       console.error(`Recusado (${resultado.motivo}): ${s.descricao}`);
       continue;
     }
     ids.push(resultado.id);
-
-    if (s.reembolso) {
-      await prisma.lancamento.update({
-        where: { id: resultado.id },
-        data: { devedorNome: s.reembolso, statusReembolso: 'PENDENTE' },
-      });
+    if (s.reembolso && !jaExistia) {
+      const criado = await acharTerceiro(prisma, s.reembolso);
+      if (criado && !terceiros.includes(criado.id)) terceiros.push(criado.id);
     }
   }
 
-  writeFileSync(ARQUIVO_IDS, JSON.stringify(ids, null, 2));
+  writeFileSync(ARQUIVO_IDS, JSON.stringify({ lancamentos: ids, terceiros }, null, 2));
 
   const parcelas = await prisma.parcela.count({ where: { lancamentoId: { in: ids } } });
   console.log(`Criados ${ids.length} lancamentos e ${parcelas} parcelas.`);
@@ -122,10 +126,20 @@ async function limpar(): Promise<void> {
     process.exit(1);
   }
 
-  const ids: string[] = JSON.parse(readFileSync(ARQUIVO_IDS, 'utf8'));
+  // O arquivo da versao anterior era so a lista de lancamentos: sem terceiros.
+  const lido: unknown = JSON.parse(readFileSync(ARQUIVO_IDS, 'utf8'));
+  const { lancamentos: ids, terceiros }: { lancamentos: string[]; terceiros: string[] } = Array.isArray(lido)
+    ? { lancamentos: lido, terceiros: [] }
+    : { lancamentos: [], terceiros: [], ...(lido as object) };
   const apagados = await prisma.lancamento.deleteMany({ where: { id: { in: ids } } });
+  // Depois dos lancamentos, que apontam para eles. O filtro `none` conta tambem
+  // os da lixeira: terceiro que algum lancamento ainda usa fica onde esta.
+  const terceirosApagados = await prisma.terceiro.deleteMany({
+    where: { id: { in: terceiros }, lancamentos: { none: {} } },
+  });
   unlinkSync(ARQUIVO_IDS);
   console.log(`Apagados ${apagados.count} lancamentos ficticios (parcelas e rateios em cascata).`);
+  console.log(`Apagados ${terceirosApagados.count} terceiros ficticios.`);
 }
 
 const comando = process.argv[2];
