@@ -1,0 +1,33 @@
+Lá em casa, as despesas do mês viviam numa planilha do Google Sheets, uma aba por mês. Ela calculava certo. O problema era todo o resto.
+
+Uma compra em 12x virava 12 digitações, uma em cada aba. Não dava para saber quanto os próximos meses já estavam comprometidos. Conferir a fatura do cartão era olho e calculadora. E qualquer pergunta que atravessasse meses exigia abrir aba por aba.
+
+Então eu construí o lancardespesas: um sistema web para Nardy e eu lançarmos as despesas do casal. Está em produção e é o que usamos todo mês.
+
+Como funciona (as telas estão no carrossel, com dados fictícios):
+→ Lanço a compra uma vez. O sistema gera as parcelas e põe cada uma na fatura certa, pela regra de fechamento do cartão.
+→ Gasto conjunto é dividido 50/50 sem perder centavo.
+→ No fim do mês, digito o valor do extrato, o sistema confere contra a soma e eu travo a fatura.
+→ Reembolso de terceiro entra na fatura, mas sai do gasto do casal.
+→ Os gráficos mostram a evolução e quanto as parcelas já comprometem os próximos meses.
+
+As decisões técnicas que mais me ensinaram:
+
+1. Dinheiro é inteiro em centavos. Nenhum float, em nenhuma camada.
+2. Data é texto "AAAA-MM-DD", não DateTime. Com fuso no meio, a compra do dia 5 vira dia 4 e cai na fatura errada, e ninguém percebe por meses.
+3. R$ 101,01 dividido por dois não existe em centavos. A planilha arredondava as duas metades para cima e criava um centavo que ninguém pagava. Aqui a sobra tem dono definido.
+4. As regras de cálculo são funções puras, sem banco e sem relógio: 273 testes rodam em menos de dois segundos.
+5. Toda gravação passa por lock otimista. São duas pessoas mexendo no mesmo mês, e sobrescrita silenciosa seria o pior bug possível.
+6. Nada é apagado de verdade. Tem lixeira.
+
+Stack: Next.js 16, TypeScript estrito, Postgres no Neon com Prisma, Auth.js com login Google restrito a dois e-mails, Tailwind + shadcn/ui, Recharts, Vitest e deploy na Vercel.
+
+E foi tudo construído com o Claude Code. O que fez funcionar não foi pedir código, foi o processo em volta: spec escrita antes, plano em etapas, revisão a cada tarefa, e um arquivo que registra o porquê das escolhas que parecem melhoráveis e não são. O repositório tem mais linhas de documentação do que de código, de propósito.
+
+Uma lição que ficou: antes de abrir o repositório, descobri que a lista de compras real do casal tinha passado meses dentro de uma "fixture de teste". Tive que reescrever o histórico do Git para tirá-la. Dado sensível entra justamente pelo disfarce que ninguém olha duas vezes.
+
+O código é público: github.com/marcoshocampos/lancardespesas
+
+Qual planilha da sua vida já merecia virar sistema?
+
+#NextJS #TypeScript #PostgreSQL #ClaudeCode #DesenvolvimentoDeSoftware

@@ -1,0 +1,21 @@
+Em todos esses anos como desenvolvedor, quase todo o meu tempo foi para criar e manter sistemas de outras pessoas. Hoje, com a IA acelerando boa parte do trabalho, finalmente sobra espaço para os meus próprios projetos.
+
+Um deles, ainda em andamento, já faz parte da rotina lá de casa: um sistema de lançamento de despesas pensado para casais. Ele substituiu a planilha que eu e minha noiva usávamos, e tem ajudado a gente a prever os gastos dos próximos meses e a entender para onde o dinheiro do casal realmente vai.
+
+O que ele tem hoje:
+
+▪️ Despesas: a grade do mês, separada entre o que é de cada um e o que é do casal. A compra parcelada é lançada uma vez, e cada parcela cai sozinha na fatura certa.
+▪️ Resumo: quanto cabe a cada um em cada conta, a conferência da fatura contra o extrato e o que terceiros ainda precisam devolver.
+▪️ Gráficos: evolução mês a mês, ranking por categoria e quanto as parcelas já comprometem os próximos meses.
+▪️ Recorrentes: assinaturas e contas fixas que aparecem como pendentes até alguém confirmar.
+▪️ Configurações: categorias, contas e cartões, pessoas e terceiros.
+▪️ Lixeira: nada é apagado de verdade.
+
+Stack: Next.js 16 (App Router) com TypeScript estrito, PostgreSQL no Neon via Prisma, Auth.js com login Google restrito a dois e-mails, Tailwind + shadcn/ui, Recharts, Vitest e deploy na Vercel.
+
+Arquitetura: quatro camadas, cada uma só conhece a de baixo (rotas → componentes → servidor → domínio). As regras de cálculo, como parcelamento, fechamento do cartão e divisão 50/50, são funções puras, sem banco e sem relógio. Por isso os 273 testes rodam em cerca de um segundo. Dinheiro é sempre inteiro em centavos, e toda gravação usa lock otimista, porque são duas pessoas mexendo no mesmo mês.
+
+Os prints usam dados fictícios. O código é público:
+🔗 github.com/marcoshocampos/lancardespesas
+
+#NextJS #TypeScript #PostgreSQL #Prisma #ProjetoPessoal

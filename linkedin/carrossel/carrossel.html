@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>lancardespesas — carrossel</title>
+<style>
+  @font-face {
+    font-family: 'Geist';
+    src: url('geist.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+  }
+  :root {
+    --fundo: #161513;
+    --superficie: #1e1d1a;
+    --superficie-alta: #24231f;
+    --borda: #38352f;
+    --borda-suave: #2a2824;
+    --tinta: #ede9e2;
+    --tinta-fraca: #a39d93;
+    --tinta-apagada: #6e685f;
+    --acento: #5fb3bb;
+    --ambar: #d9a05b;
+    --positivo: #6fbf8b;
+    --negativo: #f0867d;
+    --nardy: #ffea00;
+    --nick: #b0508a;
+    --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace;
+  }
+  @page { size: 1080px 1350px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000; }
+  body {
+    font-family: 'Geist', 'Segoe UI', system-ui, sans-serif;
+    color: var(--tinta);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'tnum' 1;
+  }
+  .slide {
+    width: 1080px; height: 1350px;
+    position: relative; overflow: hidden;
+    background: var(--fundo);
+    padding: 150px 80px 80px;
+    break-after: page;
+  }
+  .slide:last-child { break-after: auto; }
+
+  /* Cabeçalho comum */
+  .topo {
+    position: absolute; top: 56px; left: 80px; right: 80px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 24px; color: var(--tinta-fraca);
+  }
+  .marca { display: flex; align-items: center; gap: 14px; color: var(--tinta); font-weight: 600; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 10px; background: var(--acento);
+    color: #10201f; display: grid; place-items: center; font-weight: 700; font-size: 22px;
+  }
+  .pagina { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+
+  .kicker {
+    font-size: 23px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--ambar); margin-bottom: 22px;
+  }
+  h1 { font-size: 80px; line-height: 1.04; font-weight: 680; letter-spacing: -0.03em; }
+  h2 { font-size: 56px; line-height: 1.08; font-weight: 660; letter-spacing: -0.025em; }
+  .lead { font-size: 32px; line-height: 1.4; color: var(--tinta-fraca); margin-top: 26px; }
+  .lead b, .nota b, p b { color: var(--tinta); font-weight: 600; }
+  code, .mono { font-family: var(--mono); font-size: .9em; }
+  .acento { color: var(--acento); }
+  .ambar { color: var(--ambar); }
+
+  /* Recorte de print: --iw é a largura do print em px CSS (metade dos px do PNG, capturado em 2x) */
+  .crop {
+    position: relative; overflow: hidden; flex: none;
+    width: calc(var(--w) * var(--s) * 1px);
+    height: calc(var(--h) * var(--s) * 1px);
+    border-radius: 18px;
+    border: 1px solid var(--borda);
+    box-shadow: 0 24px 60px rgb(0 0 0 / .45);
+    background: var(--superficie);
+  }
+  .crop > img {
+    position: absolute;
+    left: calc(var(--x) * var(--s) * -1px);
+    top: calc(var(--y) * var(--s) * -1px);
+    width: calc(var(--iw) * var(--s) * 1px);
+  }
+  .crop.sem-borda { border: none; box-shadow: none; border-radius: 0; }
+
+  .legenda { font-size: 27px; line-height: 1.38; color: var(--tinta-fraca); }
+  .legenda b { color: var(--tinta); }
+  .rotulo {
+    font-size: 21px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--acento); margin-bottom: 12px;
+  }
+
+  .cartao {
+    background: var(--superficie); border: 1px solid var(--borda-suave);
+    border-radius: 22px; padding: 30px 34px;
+  }
+  .cartao h3 { font-size: 34px; font-weight: 640; letter-spacing: -0.01em; margin-bottom: 12px; }
+  .cartao p { font-size: 28px; line-height: 1.4; color: var(--tinta-fraca); }
+  .num {
+    font-family: var(--mono); color: var(--ambar); font-size: 22px; margin-bottom: 12px;
+    letter-spacing: .06em;
+  }
+  .pilulas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+  .pilula {
+    font-size: 23px; padding: 10px 20px; border-radius: 999px;
+    border: 1px solid var(--borda); color: var(--tinta); background: var(--superficie);
+  }
+  .pilula.viva { border-color: #2f5a3d; color: var(--positivo); background: #1b2e22; }
+  .rodape {
+    position: absolute; left: 80px; right: 80px; bottom: 56px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 24px; color: var(--tinta-fraca);
+  }
+  .seta { color: var(--acento); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- 01 · CAPA -->
+<section class="slide" style="background: radial-gradient(900px 600px at 100% 0%, rgb(95 179 187 / .14), transparent 70%), var(--fundo);">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">01/13</div></div>
+  <div class="kicker">Projeto pessoal · em produção</div>
+  <h1>A planilha de despesas lá de casa virou um sistema.</h1>
+  <p class="lead">Como funciona, por que nasceu e as decisões técnicas por trás de um app que duas pessoas usam todo mês.</p>
+  <div class="pilulas">
+    <span class="pilula">Next.js 16</span><span class="pilula">TypeScript</span>
+    <span class="pilula">PostgreSQL</span><span class="pilula">Prisma</span>
+    <span class="pilula viva">● em uso real</span>
+  </div>
+  <div style="position:absolute; left:80px; top:730px;">
+    <div class="crop" style="--iw:1000; --x:76; --y:12; --w:912; --h:620; --s:1.0088;"><img src="prints/e-despesas.png" alt=""></div>
+  </div>
+  <div style="position:absolute; left:0; right:0; bottom:0; height:300px; background: linear-gradient(to bottom, transparent, var(--fundo) 78%);"></div>
+  <div class="rodape"><span>Marcos Henrique</span><span class="seta">Arraste para o lado →</span></div>
+</section>
+
+<!-- 02 · O PROBLEMA -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">02/13</div></div>
+  <div class="kicker">Por que nasceu</div>
+  <h2>A planilha calculava certo. O problema era todo o resto.</h2>
+  <p class="lead">Uma aba por mês no Google Sheets, três blocos: um de cada pessoa e um do conjunto.</p>
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 48px;">
+    <div class="cartao"><div class="num">01</div><h3>12x = 12 digitações</h3><p>Cada parcela de cada compra digitada à mão, em cada aba.</p></div>
+    <div class="cartao"><div class="num">02</div><h3>Sem visão do futuro</h3><p>Quanto os próximos meses já estão comprometidos antes de mais um parcelado?</p></div>
+    <div class="cartao"><div class="num">03</div><h3>Sem visão do passado</h3><p>Cada mês numa aba isolada. Nenhuma pergunta atravessava meses.</p></div>
+    <div class="cartao"><div class="num">04</div><h3>Fatura conferida no olho</h3><p>Somar, comparar com o extrato e caçar a diferença com calculadora.</p></div>
+  </div>
+  <p class="legenda" style="margin-top: 44px;">O requisito número um: <b>substituir a planilha sem perder nenhum uso</b>, mantendo o vocabulário dela, e sem perder um centavo.</p>
+</section>
+
+<!-- 03 · LANÇAR -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">03/13</div></div>
+  <div class="kicker">Como funciona · 1 de 4 · lançar</div>
+  <h2>Lança uma vez. As parcelas se espalham sozinhas.</h2>
+  <div style="display:flex; gap: 40px; margin-top: 46px; align-items: flex-start;">
+    <div style="flex:1; display:flex; flex-direction:column; gap: 34px; padding-top: 6px;">
+      <div><div class="rotulo">Parcelado</div><p class="legenda"><b>R$ 4.800 em 10x</b>, do conjunto: nascem as 10 parcelas, uma por fatura, e cada uma é dividida 50/50.</p></div>
+      <div><div class="rotulo">Fechamento</div><p class="legenda">A compra é do dia 10 e o cartão fecha dia 4. O painel avisa: <b>pela data, cairia na fatura de janeiro</b>.</p></div>
+      <div><div class="rotulo">Valor</div><p class="legenda">Digitado como em app de banco: <b>4 8 0 0 0 0</b> vira <b>4.800,00</b>.</p></div>
+      <div><div class="rotulo">Reembolso</div><p class="legenda">Uma chave marca quem vai devolver o valor.</p></div>
+    </div>
+    <div style="flex:none; display:flex; flex-direction:column; box-shadow: 0 24px 60px rgb(0 0 0 / .45); border-radius: 18px; margin-top: 10px;">
+      <div class="crop" style="--iw:448; --x:0; --y:0; --w:448; --h:528; --s:1.12; border-radius: 18px 18px 0 0; border-bottom: none; box-shadow: none;"><img src="prints/e-painel.png" alt=""></div>
+      <div class="crop" style="--iw:448; --x:0; --y:667; --w:448; --h:93; --s:1.12; border-radius: 0 0 18px 18px; border-top: 1px solid var(--borda-suave); box-shadow: none;"><img src="prints/e-painel.png" alt=""></div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 · O MÊS -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">04/13</div></div>
+  <div class="kicker">Como funciona · 2 de 4 · o mês</div>
+  <h2>O mês separado por pessoa, e quanto cada um paga, no topo.</h2>
+  <div style="margin-top: 40px;">
+    <div class="crop" style="--iw:1000; --x:76; --y:12; --w:912; --h:885; --s:0.94;"><img src="prints/e-despesas.png" alt=""></div>
+  </div>
+  <p class="legenda" style="margin-top: 26px;"><b>2/4</b>, <b>3/5</b>: cada parcela aparece no mês dela. Estorno é valor negativo. Reembolso fica marcado como <span class="ambar">a receber</span>.</p>
+</section>
+
+<!-- 05 · FECHAR O MÊS -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">05/13</div></div>
+  <div class="kicker">Como funciona · 3 de 4 · fechar o mês</div>
+  <h2>Fechar o mês virou conferência, e não conta de cabeça.</h2>
+  <div style="margin-top: 46px; display:flex; flex-direction:column; gap: 34px;">
+    <div>
+      <p class="legenda" style="margin-bottom: 14px;"><b>Quanto cada um paga:</b> o próprio, mais a metade do conjunto, mais o que adiantou para alguém.</p>
+      <div class="crop" style="--iw:848; --x:0; --y:0; --w:848; --h:134; --s:1.085;"><img src="prints/e-cartoes.png" alt=""></div>
+    </div>
+    <div>
+      <p class="legenda" style="margin-bottom: 14px;"><b>Digito o valor do extrato.</b> Bateu com a soma, a fatura fica conferida. Fechar o mês a deixa somente-leitura.</p>
+      <div class="crop" style="--iw:848; --x:0; --y:0; --w:848; --h:88; --s:1.085;"><img src="prints/e-conferencia.png" alt=""></div>
+    </div>
+    <div>
+      <p class="legenda" style="margin-bottom: 14px;"><b>Reembolso:</b> está na fatura, porque o dinheiro saiu do cartão, e fora do gasto do casal, porque alguém vai devolver.</p>
+      <div class="crop" style="--iw:848; --x:0; --y:0; --w:848; --h:151; --s:1.085;"><img src="prints/e-a-receber.png" alt=""></div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 · FUTURO E PASSADO -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">06/13</div></div>
+  <div class="kicker">Como funciona · 4 de 4 · futuro e passado</div>
+  <h2>As duas perguntas que a planilha não respondia.</h2>
+  <div style="margin-top: 46px; display:flex; flex-direction:column; gap: 40px;">
+    <div>
+      <p class="legenda" style="margin-bottom: 14px;"><b>Quanto do ano que vem já está gasto?</b> É a soma das parcelas de compras já feitas, não uma estimativa.</p>
+      <div class="crop" style="--iw:848; --x:0; --y:0; --w:848; --h:328; --s:1.085;"><img src="prints/e-grafico-3.png" alt=""></div>
+    </div>
+    <div>
+      <p class="legenda" style="margin-bottom: 14px;"><b>Quando foi aquilo?</b> A busca varre todos os meses, por descrição sem exigir acento ou pelo valor do extrato.</p>
+      <div class="crop" style="--iw:888; --x:0; --y:23; --w:888; --h:132; --s:1.036;"><img src="prints/e-busca-resultados.png" alt=""></div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 · ARQUITETURA -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">07/13</div></div>
+  <div class="kicker">Arquitetura</div>
+  <h2>Quatro camadas. Cada uma só conhece as de baixo.</h2>
+  <div style="margin-top: 44px; display:flex; flex-direction:column; gap: 14px;">
+    <div class="cartao" style="display:flex; justify-content:space-between; align-items:center; padding: 24px 32px;">
+      <div><div class="mono acento" style="font-size:25px;">src/app</div><p style="font-size:26px; color:var(--tinta);">Rotas e fronteiras: onde o mundo externo entra</p></div>
+      <div style="font-size:22px; color:var(--tinta-apagada); text-align:right;">App Router<br>middleware de sessão</div>
+    </div>
+    <div style="text-align:center; color:var(--tinta-apagada); font-size:26px; line-height:1;">↓</div>
+    <div class="cartao" style="display:flex; justify-content:space-between; align-items:center; padding: 24px 32px;">
+      <div><div class="mono acento" style="font-size:25px;">src/components</div><p style="font-size:26px; color:var(--tinta);">Interface, sem acesso próprio a dados</p></div>
+      <div style="font-size:22px; color:var(--tinta-apagada); text-align:right;">React 19<br>Tailwind · shadcn/ui</div>
+    </div>
+    <div style="text-align:center; color:var(--tinta-apagada); font-size:26px; line-height:1;">↓</div>
+    <div class="cartao" style="display:flex; justify-content:space-between; align-items:center; padding: 24px 32px;">
+      <div><div class="mono acento" style="font-size:25px;">src/server</div><p style="font-size:26px; color:var(--tinta);">Banco, sessão e gravação, em transação</p></div>
+      <div style="font-size:22px; color:var(--tinta-apagada); text-align:right;">Server Actions · Zod<br>Prisma · Auth.js</div>
+    </div>
+    <div style="text-align:center; color:var(--tinta-apagada); font-size:26px; line-height:1;">↓</div>
+    <div class="cartao" style="display:flex; justify-content:space-between; align-items:center; padding: 24px 32px; border-color: #3d5f62; background: #1a2423;">
+      <div><div class="mono acento" style="font-size:25px;">src/domain</div><p style="font-size:26px; color:var(--tinta);">Regras de cálculo, em funções puras</p></div>
+      <div style="font-size:22px; color:var(--tinta-fraca); text-align:right;">competência · parcelas<br>rateio · totais · conferência</div>
+    </div>
+  </div>
+  <p class="legenda" style="margin-top: 34px;">O domínio não sabe que existe banco, tela ou HTTP: nada de Prisma, <code>fetch</code> ou <code>Date.now()</code> ali dentro. Por isso <b>273 testes rodam em 1,5 segundo, sem banco e sem rede</b>, e outros 102 rodam contra uma branch de teste do Neon.</p>
+</section>
+
+<!-- 08 · DECISÕES: CENTAVOS E DATAS -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">08/13</div></div>
+  <div class="kicker">Decisões que parecem erradas</div>
+  <h2>Duas escolhas que parecem ingênuas e não são.</h2>
+  <div style="margin-top: 46px; display:flex; flex-direction:column; gap: 24px;">
+    <div class="cartao" style="padding: 36px 38px;">
+      <div class="num">01</div>
+      <h3>Dinheiro é inteiro, em centavos</h3>
+      <p>Nenhum <code>float</code>, em nenhuma camada: R$ 129,54 é <code class="ambar">12954</code>. E a entrada recusa o ambíguo: <code>129.54</code>, com ponto, não vira R$ 129,54, porque no mesmo formato <code>1.234</code> seria mil duzentos e trinta e quatro.</p>
+    </div>
+    <div class="cartao" style="padding: 36px 38px;">
+      <div class="num">02</div>
+      <h3>Data é texto, não <code>DateTime</code></h3>
+      <p style="margin-bottom: 20px;">A data da compra é guardada como <code class="ambar">"2026-12-05"</code>: um rótulo de calendário, sem hora e sem fuso.</p>
+      <p>Com <code>DateTime</code>, alguma camada aplica fuso e a compra do dia 5 vira dia 4. No cartão que fecha dia 4, isso a joga para a <b>fatura anterior</b>, e ninguém perceberia por meses.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 09 · O CENTAVO -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">09/13</div></div>
+  <div class="kicker">O centavo que a planilha inventava</div>
+  <h2>R$ 101,01 dividido por dois não existe em centavos.</h2>
+  <div style="margin-top: 46px; display:grid; grid-template-columns: 1fr 1fr; gap: 22px;">
+    <div class="cartao">
+      <div class="rotulo" style="color: var(--negativo);">Planilha</div>
+      <p class="mono" style="font-size: 34px; color: var(--tinta); line-height: 1.5;">50,51<br>+ 50,51<br>= <span style="color: var(--negativo);">101,02</span></p>
+      <p style="margin-top: 14px;">Arredondava as duas metades para cima e criava um centavo que ninguém pagava.</p>
+    </div>
+    <div class="cartao">
+      <div class="rotulo" style="color: var(--positivo);">Sistema</div>
+      <p class="mono" style="font-size: 34px; color: var(--tinta); line-height: 1.5;">50,50<br>+ 50,51<br>= <span style="color: var(--positivo);">101,01</span></p>
+      <p style="margin-top: 14px;">A sobra tem dono, marcado no cadastro. Fecha exato com a fatura.</p>
+    </div>
+  </div>
+  <p class="legenda" style="margin-top: 40px; margin-bottom: 16px;">Na tela, o rateio de dezembro mostra exatamente isso:</p>
+  <div class="crop" style="--iw:846; --x:0; --y:0; --w:490; --h:32; --s:1.8776; border-radius: 18px 18px 0 0; border-bottom: none; box-shadow:none;"><img src="prints/e-matriz.png" alt=""></div>
+  <div class="crop" style="--iw:846; --x:0; --y:160; --w:490; --h:95; --s:1.8776; border-radius: 0 0 18px 18px; border-top: none;"><img src="prints/e-matriz.png" alt=""></div>
+  <p class="legenda" style="margin-top: 30px;">Por que sempre a mesma pessoa, e não alternando? Porque assim <b>dá para refazer a conta no papel</b>. Numa ferramenta feita para o casal confiar nos números, isso vale mais que um centavo de simetria.</p>
+</section>
+
+<!-- 10 · PROTEÇÕES -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">10/13</div></div>
+  <div class="kicker">Proteções</div>
+  <h2>Aqui, o pior bug é o silencioso.</h2>
+  <div style="margin-top: 46px; display:grid; grid-template-columns: 1fr 1fr; gap: 22px;">
+    <div class="cartao"><h3>Lock otimista</h3><p>Toda gravação confere a versão do registro (<code>WHERE versao = ?</code>). São duas pessoas no mesmo mês: se a outra salvou antes, a gravação é recusada, e o que foi digitado não se perde.</p></div>
+    <div class="cartao"><h3>Nada é apagado</h3><p>Excluir só marca <code>deletadoEm</code>. A lixeira restaura qualquer coisa.</p></div>
+    <div class="cartao"><h3>Mês fechado não muda</h3><p>Travar congela só as parcelas daquele mês. A primeira versão congelava todo parcelado que passasse por ele, por até um ano. Virou trava por parcela.</p></div>
+    <div class="cartao"><h3>Teste que não apaga produção</h3><p>A suíte de banco apaga tudo o que encontra. Por isso o runner só aceita a branch de teste e se recusa a rodar se o endereço for o de produção.</p></div>
+  </div>
+</section>
+
+<!-- 11 · STACK -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">11/13</div></div>
+  <div class="kicker">Stack</div>
+  <h2>As peças, e o porquê de algumas.</h2>
+  <div style="margin-top: 44px; display:grid; grid-template-columns: 1fr 1fr; gap: 18px;">
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">Next.js 16</h3><p style="font-size:24px;">App Router, Server Components e Server Actions</p></div>
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">TypeScript estrito</h3><p style="font-size:24px;">E Zod validando o que chega nas actions</p></div>
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">Postgres no Neon</h3><p style="font-size:24px;">Com Prisma 6, fixado de propósito: a migração para o 7 ficou para a virada de fase</p></div>
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">Auth.js v5</h3><p style="font-size:24px;">Login Google, allowlist fixa de dois e-mails, sessão em JWT e nenhuma tabela de auth</p></div>
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">Tailwind 4 + shadcn/ui</h3><p style="font-size:24px;">Tema claro e escuro por tokens, sem cor escrita à mão no código</p></div>
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">Recharts</h3><p style="font-size:24px;">Ranking por categoria, evolução mês a mês e projeção</p></div>
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">Vitest</h3><p style="font-size:24px;">375 testes: 273 de domínio, sem banco, e 102 contra o Postgres</p></div>
+    <div class="cartao" style="padding: 26px 30px;"><h3 style="font-size:30px;">Vercel</h3><p style="font-size:24px;">Todo push na main publica. Migration vai para o banco antes do código.</p></div>
+  </div>
+</section>
+
+<!-- 12 · COMO FOI CONSTRUÍDO -->
+<section class="slide">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">12/13</div></div>
+  <div class="kicker">Como foi construído</div>
+  <h2>Feito com o Claude Code. O que deu confiança foi o processo.</h2>
+  <div style="margin-top: 44px; display:flex; flex-direction:column; gap: 12px;">
+    <div class="cartao" style="padding: 22px 30px; display:flex; gap: 24px; align-items:baseline;"><span class="num" style="margin:0;">01</span><p style="font-size:27px;"><b>Spec de design antes do código</b>, revisada pelo casal</p></div>
+    <div class="cartao" style="padding: 22px 30px; display:flex; gap: 24px; align-items:baseline;"><span class="num" style="margin:0;">02</span><p style="font-size:27px;"><b>Plano em etapas</b>, cada tarefa executada por um agente numa branch de trabalho</p></div>
+    <div class="cartao" style="padding: 22px 30px; display:flex; gap: 24px; align-items:baseline;"><span class="num" style="margin:0;">03</span><p style="font-size:27px;"><b>Revisão a cada tarefa</b> e conferência tela a tela feita por mim</p></div>
+    <div class="cartao" style="padding: 22px 30px; display:flex; gap: 24px; align-items:baseline;"><span class="num" style="margin:0;">04</span><p style="font-size:27px;"><b>Nada entra na main sem eu revisar</b> o merge</p></div>
+  </div>
+  <div style="margin-top: 34px; display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; text-align:center;">
+    <div><div style="font-size:60px; font-weight:680; color:var(--acento);">7</div><div class="legenda" style="font-size:22px;">specs de design</div></div>
+    <div><div style="font-size:60px; font-weight:680; color:var(--acento);">52</div><div class="legenda" style="font-size:22px;">decisões registradas</div></div>
+    <div><div style="font-size:60px; font-weight:680; color:var(--acento);">29</div><div class="legenda" style="font-size:22px;">armadilhas documentadas</div></div>
+    <div><div style="font-size:60px; font-weight:680; color:var(--acento);">153</div><div class="legenda" style="font-size:22px;">commits</div></div>
+  </div>
+  <p class="legenda" style="margin-top: 34px;">O repositório tem <b>mais linhas de documentação do que de código</b>, e de propósito. Cada sessão nova começa lendo onde paramos. As escolhas que parecem melhoráveis vêm com o motivo escrito, para ninguém "consertar" o que não está quebrado.</p>
+</section>
+
+<!-- 13 · LIÇÃO E CONVITE -->
+<section class="slide" style="background: radial-gradient(900px 600px at 0% 100%, rgb(95 179 187 / .12), transparent 70%), var(--fundo);">
+  <div class="topo"><div class="marca"><div class="logo">D</div>lancardespesas</div><div class="pagina">13/13</div></div>
+  <div class="kicker">Uma lição que ficou</div>
+  <h2>Dado sensível entra pelo disfarce que ninguém olha duas vezes.</h2>
+  <p class="lead" style="margin-top: 34px;">Enquanto o repositório era privado, a lista de compras real do casal morou meses numa <b>"fixture de teste"</b>. Para abrir o código, editar os arquivos não bastava, porque <code>git log -p</code> mostra tudo o que já passou por ali. <b>O histórico foi reescrito.</b></p>
+  <p class="lead" style="margin-top: 22px;">Hoje a fixture é inventada, planilhas e dados privados ficam no <code>.gitignore</code> e nenhum <code>.env</code> foi commitado.</p>
+  <div class="cartao" style="margin-top: 56px; padding: 40px 42px; border-color: #3d5f62; background: #1a2423;">
+    <div class="rotulo">O código é público</div>
+    <p class="mono" style="font-size: 36px; color: var(--tinta); margin-top: 6px;">github.com/marcoshocampos/<br>lancardespesas</p>
+  </div>
+  <p style="font-size: 36px; font-weight: 600; margin-top: 56px; line-height: 1.3;">Qual planilha da sua vida já merecia virar sistema?</p>
+</section>
+
+</body>
+</html>
