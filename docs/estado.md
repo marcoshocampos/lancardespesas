@@ -1,12 +1,12 @@
 # Estado do projeto
 
-Atualizado em 2026-12-10. Este arquivo responde "onde paramos" para quem chega agora —
+Atualizado em 2026-12-11. Este arquivo responde "onde paramos" para quem chega agora —
 inclusive uma sessão nova de agente, que não tem memória da conversa anterior.
 
 ## Onde estamos
 
 **Em 2026-12-10 o bloco 2 (terceiros como cadastro e o A receber agrupado) entrou na `main` e
-foi publicado, com migration.** Falta o usuário conferi-lo na tela, pelo Passo 16 abaixo. Quem vai
+foi publicado, com migration, e em 2026-12-11 o usuário o conferiu na tela.** Quem vai
 devolver um reembolso deixa de ser texto livre: vira o cadastro `Terceiro`, em Configurações, e o
 lançamento aponta para um; a seção *A receber de terceiros* do Resumo passa a agrupar por
 terceiro, com o em aberto de cada um. A migration `20261210120000_terceiros` só soma (tabela,
@@ -22,7 +22,7 @@ terceiro). Já a ligação antiga não se conserta, porque a chamada de `ligar_t
 bloco 3 só liga o que está sem terceiro, então não repara isso (ver *`devedorNome` continua
 gravado até o bloco 3* em [`decisoes.md`](decisoes.md)). O desenho está em
 [`specs/2026-12-09-terceiros-como-cadastro-design.md`](specs/2026-12-09-terceiros-como-cadastro-design.md),
-e a conferência na tela, que é do usuário, no Passo 16 de
+e o roteiro da conferência no Passo 16 de
 [`verificacao-visual.md`](verificacao-visual.md). **O próximo é o bloco 3**, dividir um
 lançamento entre vários terceiros, que também apaga `devedorNome`.
 
