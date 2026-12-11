@@ -126,15 +126,10 @@ describe('faixaEscrita e limitesDeParcelas', () => {
   });
 
   it('pedaco que nao chega a ultima nao sobe o total, senao passaria a cobrir as do vizinho', () => {
-    // O pedaco [1..3] de 12 com total 13 viraria [1..3] de 13 — e um total
-    // mudado nele faz a faixa parecer chegar ao fim.
     expect(faixaEscrita({ inicial: 1, final: 3 }, 12, 13)).toBeNull();
   });
 
   it('pedaco que nao chega a ultima nao baixa o total ate a propria ponta', () => {
-    // O defeito: [1..2] de 12 com total 2 gravava parcelaFinal nulo, e o
-    // pedaco passava a parecer o ultimo. Subir o total depois regerava 3..12,
-    // que ja eram de outro lancamento.
     expect(faixaEscrita({ inicial: 1, final: 2 }, 12, 2)).toBeNull();
   });
 

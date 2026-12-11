@@ -6,7 +6,6 @@ import {
   type ParcelaDeGrafico,
 } from './graficos';
 
-/** Números inventados, como manda o CLAUDE.md: o repositório não recebe dado financeiro. */
 function parcela(
   competencia: string,
   numero: number,
@@ -41,7 +40,6 @@ describe('rankingDeCategorias', () => {
   });
 
   it('omite categoria que zerou por estorno', () => {
-    // Barra de valor zero ocupa linha e não diz nada.
     const r = rankingDeCategorias([
       parcela('2026-09', 1, 1000, 'Jogo'),
       parcela('2026-09', 1, -1000, 'Jogo'),
@@ -76,8 +74,6 @@ describe('evolucaoMensal', () => {
   });
 
   it('mostra como zero em novas o mês feito só de compromisso antigo', () => {
-    // É o caso que uma linha única desenharia como "gasto daquele mês", e que
-    // a separação existe para desmentir.
     const r = evolucaoMensal([parcela('2026-05', 2, 12000), parcela('2026-05', 3, 8000)]);
 
     expect(r[0]?.novasCentavos).toBe(0);
@@ -95,8 +91,6 @@ describe('evolucaoMensal', () => {
   });
 
   it('não inventa mês sem parcela', () => {
-    // Zero afirmaria "houve um mês de gasto zero", que é diferente de "não há
-    // registro". Quem desenha decide se preenche o buraco.
     const r = evolucaoMensal([parcela('2026-09', 1, 100), parcela('2026-12', 1, 100)]);
 
     expect(r.map((m) => m.competencia)).toEqual(['2026-09', '2026-12']);
@@ -119,8 +113,6 @@ describe('projecao', () => {
   });
 
   it('exclui a própria competência de referência', () => {
-    // Projeção que inclui o mês corrente mistura o que falta pagar com o que
-    // já foi: ele aparece inteiro no Resumo e na evolução.
     const r = projecao(dados, '2026-09');
     expect(r.meses.some((m) => m.competencia === '2026-09')).toBe(false);
   });

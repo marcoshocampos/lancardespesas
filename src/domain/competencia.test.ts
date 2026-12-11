@@ -10,7 +10,6 @@ import {
   mesesAoRedor,
 } from './competencia';
 
-// C6: fecha dia 4, vence dia 10. A competencia e o mes do vencimento.
 const C6_FECHAMENTO = 4;
 
 describe('competenciaDeCartao', () => {
@@ -30,8 +29,7 @@ describe('competenciaDeCartao', () => {
     expect(competenciaDeCartao('2026-12-28', C6_FECHAMENTO)).toBe('2027-01');
   });
 
-  it('usa o ultimo dia do mes quando o fechamento nao existe naquele mes', () => {
-    // Fechamento 31 em fevereiro de 2026, que termina no dia 28.
+  it('usa o ultimo dia do mes quando o fechamento nao existe naquele mes, como 31 em fevereiro', () => {
     expect(competenciaDeCartao('2026-02-28', 31)).toBe('2026-02');
     expect(competenciaDeCartao('2026-03-01', 31)).toBe('2026-03');
   });

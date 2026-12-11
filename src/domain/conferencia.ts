@@ -9,7 +9,6 @@ export type Conferencia = {
   situacao: SituacaoConferencia;
 };
 
-/** Compara o que o sistema somou com o valor real do extrato. */
 export function conferir(somado: Centavos, real: Centavos | null): Conferencia {
   if (real === null) {
     return { somado, real: null, diferenca: null, situacao: 'SEM_EXTRATO' };

@@ -48,9 +48,7 @@ describe('interpretarBusca', () => {
     expect(interpretarBusca('-50,00')?.centavos).toBe(-5000);
   });
 
-  it('nao le valor de texto com numero no meio', () => {
-    // reaisParaCentavos descarta letras antes de ler: sem a guarda de forma,
-    // "uber 89" viraria R$ 89,00 e "12x" viraria R$ 12,00.
+  it('nao le valor de texto com numero no meio: "uber 89" e "12x" nao viram dinheiro', () => {
     expect(interpretarBusca('uber 89')?.centavos).toBeNull();
     expect(interpretarBusca('12x')?.centavos).toBeNull();
   });
