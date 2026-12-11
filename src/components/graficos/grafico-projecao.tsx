@@ -8,20 +8,6 @@ import { CaixaDaDica, mesCurto, SemDado } from './pecas';
 
 const COR = 'var(--color-grafico-anteriores)';
 
-/**
- * O que já está comprometido daqui para a frente.
- *
- * É a pergunta que a planilha nunca soube responder: uma aba por mês não
- * enxerga a parcela que ainda vai cair. **Nada aqui é estimativa** — cada real
- * é uma parcela já gravada, de compra já feita.
- *
- * O número grande vem antes do gráfico de propósito. A resposta é "quanto" e
- * "até quando"; a distribuição mês a mês é o detalhe de quem quiser olhar. Pôr
- * o gráfico primeiro faria procurar no desenho uma informação que cabe numa
- * linha de texto.
- *
- * Série única, então sem legenda: o título já diz o que a barra é.
- */
 export function GraficoProjecao({ projecao }: { projecao: Projecao }) {
   if (projecao.meses.length === 0) {
     return <SemDado>Nada parcelado para os próximos meses.</SemDado>;

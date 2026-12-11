@@ -18,27 +18,6 @@ import { CaixaDaDica, mesCurto, SemDado } from './pecas';
 const COR_NOVAS = 'var(--color-grafico-novas)';
 const COR_ANTERIORES = 'var(--color-grafico-anteriores)';
 
-/**
- * O gasto mês a mês, empilhado em **compras novas** e **parcelas de compras
- * anteriores**.
- *
- * A separação é o que impede este gráfico de mentir, e é a razão de ele existir
- * assim em vez de como uma linha única.
- *
- * Um mês em que ninguém lançou nada ainda aparece com valor, porque parcelas de
- * compra antiga caem nele. Uma linha única desenharia isso como "gasto daquele
- * mês" — e nos dados deste sistema, de abril a agosto de 2026, seria falso: o
- * casal só começou a lançar em setembro, e o que existe antes é reconstrução
- * das parcelas pela importação. Empilhado, esses meses se mostram pelo que são:
- * a faixa de novas fica vazia.
- *
- * Vale igual à frente. A queda depois do mês corrente não é "gastando menos", é
- * parcelado terminando — e de novo a faixa de novas em zero diz isso sozinha,
- * sem precisar de texto.
- *
- * A linha vertical marca o mês que se está olhando: à direita dela não há
- * compra nova possível, só compromisso já assumido.
- */
 export function GraficoEvolucao({
   meses,
   competenciaAtual,
@@ -104,8 +83,6 @@ export function GraficoEvolucao({
             }}
           />
 
-          {/* Legenda embaixo: no topo ela disputa a faixa com o rotulo da linha
-              de referencia, e os dois se sobrepoem. */}
           <Legend
             verticalAlign="bottom"
             align="left"
@@ -115,8 +92,6 @@ export function GraficoEvolucao({
             formatter={(valor) => <span className="text-xs text-tinta-fraca">{valor}</span>}
           />
 
-          {/* Anteriores embaixo, novas em cima: o que varia de mês para mês é a
-              compra nova, e série que varia lê melhor longe da base. */}
           <Bar
             dataKey="anterioresCentavos"
             name="Parcelas de compras anteriores"

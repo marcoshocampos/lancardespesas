@@ -38,26 +38,14 @@ type Opcao = { id: string; nome: string };
 
 type Props = {
   recorrentes: Recorrente[];
-  /** So as ATIVAS / nao arquivadas: recorrente nova nao nasce em conta aposentada. */
   contas: Opcao[];
   categorias: Opcao[];
   membros: Opcao[];
-  /** O mes corrente, como padrao de "a partir de". Vem do servidor, no fuso de casa. */
   competenciaPadrao: string;
 };
 
 const CLASSE_ROTULO = 'text-xs font-normal text-tinta-fraca';
 
-/**
- * O formulario, nos dois modos. Um componente so porque aqui — ao contrario das
- * contas — criar e editar tem exatamente os mesmos campos; a unica diferenca e
- * o interruptor `ativa`, que so faz sentido em quem ja existe.
- *
- * `onSubmit` com `preventDefault`, e nao `action={}`: mesma razao medida e
- * registrada em `painel-lancamento.tsx` — com `action`, o React 19 devolve os
- * campos nao controlados ao valor inicial quando o envio termina, e a pessoa
- * perde o que digitou justamente quando ha erro para corrigir.
- */
 function FormularioRecorrente({
   recorrente,
   contas,
@@ -72,9 +60,7 @@ function FormularioRecorrente({
 
   const idBase = recorrente ? `recorrente-${recorrente.id}` : 'recorrente-nova';
 
-  // Editando, a conta e a categoria DA recorrente entram na lista mesmo que
-  // tenham sido aposentadas depois — senao o select abriria em outra opcao e
-  // salvar trocaria as duas em silencio. E a armadilha 11, na forma daqui.
+  // Editando, a conta e a categoria da recorrente entram mesmo aposentadas: senao salvar as troca em silencio.
   const contasOferecidas =
     recorrente && !contas.some((c) => c.id === recorrente.contaId)
       ? [...contas, { id: recorrente.contaId, nome: recorrente.conta.nome }]
@@ -315,20 +301,7 @@ function LinhaRecorrente({ recorrente, onEditar }: { recorrente: Recorrente; onE
   );
 }
 
-/**
- * As despesas que se repetem todo mês: assinatura, seguro, mensalidade.
- *
- * **Cadastrar aqui não lança nada.** A recorrente só vira lançamento quando
- * alguém clica na faixa do Despesas, mês a mês — decisão registrada em
- * `docs/decisoes.md`. O subtítulo da página `/recorrentes` diz isso em voz
- * alta, porque "cadastrei e não apareceu" seria a primeira dúvida de quem usa.
- *
- * Sem título próprio: a lista é a página inteira, e o `h1` dela já diz
- * *Recorrentes*. Quando morava em Configurações era uma seção entre quatro e
- * tinha o seu `h2`.
- */
 export function ListaRecorrentes({ recorrentes, contas, categorias, membros, competenciaPadrao }: Props) {
-  // `null` fechado, 'nova' criando, ou o id de quem esta sendo editada.
   const [aberto, setAberto] = useState<string | null>(null);
   const fechar = () => setAberto(null);
   const comuns = { contas, categorias, membros, competenciaPadrao };

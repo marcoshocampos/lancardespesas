@@ -24,12 +24,6 @@ type Banda = {
   linhas: Linha[];
 };
 
-/**
- * Zero e "nao gastou nada", nao "gastou zero reais" — o travessao apagado
- * marca a diferenca. O `sr-only` existe porque o travessao sozinho, lido por
- * um leitor de tela, tende a virar "traco" em vez de dizer o que a celula
- * significa.
- */
 function Celula({ valor }: { valor: number }) {
   if (valor === 0) {
     return (
@@ -42,28 +36,10 @@ function Celula({ valor }: { valor: number }) {
   return <>{formatarBRL(valor)}</>;
 }
 
-/** Faixa vertical da cor do membro, do lado do rotulo da linha. Cor vem do banco. */
 function FaixaDeMembro({ cor }: { cor: string }) {
   return <span aria-hidden="true" className="h-4 w-1 shrink-0 rounded-full" style={{ backgroundColor: cor }} />;
 }
 
-/**
- * A matriz de pessoas por conta, em tres bandas: o que foi gasto, o rateio
- * calculado a partir disso, e o resultado calculado a partir dos dois.
- *
- * Nenhuma soma, subtracao ou ordenacao de dinheiro acontece aqui. Tudo vem
- * pronto de `resumo`, o `ResumoMes` que a pagina monta com `calcularResumo`;
- * os cartoes acima leem o mesmo objeto, entao os dois so podem divergir se um
- * deles parar de ler daqui.
- *
- * As linhas "A receber" so aparecem no mes que tem reembolso, e aparecem em
- * bloco. As linhas "Total de" seguem a mesma regra e pelo mesmo motivo: sem
- * reembolso o Total e igual ao Cabe a. E a unica excecao a regra de que a
- * matriz mostra toda linha, com travessao quando zero — e tem motivo: sem
- * reembolso o `Somado` fecha com a soma dos "Cabe a", e duas linhas vazias
- * permanentes sugeririam uma lacuna que nao existe. Quando ha reembolso, sao
- * elas que explicam a diferenca.
- */
 export function MatrizResumo({ resumo, competencia, membros, nomesDeConta }: Props) {
   const colunas = [...resumo.contas, COLUNA_TOTAL];
   const totalColunas = colunas.length + 1;
@@ -104,9 +80,6 @@ export function MatrizResumo({ resumo, competencia, membros, nomesDeConta }: Pro
           cor: membro.cor,
           forte: true,
         })),
-        // Entre os "Cabe a" e o "Somado" de proposito: e nessa posicao que as
-        // linhas respondem por que o Somado e maior que a soma dos dois acima.
-        // As linhas "Total de" fecham a conta: somam exatamente o Somado.
         ...(temReembolso
           ? [
               ...membros.map((membro) => ({

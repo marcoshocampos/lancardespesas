@@ -7,7 +7,6 @@ type TotalDeFatura = { contaId: string; nome: string; centavos: number };
 
 type Props = {
   competencia: string;
-  /** As telas que tem faixa de mes. Lixeira e Configuracoes nao tem, de proposito. */
   rota: '/despesas' | '/resumo' | '/graficos';
   conta?: string | undefined;
   totais?: { membros: TotalDeMembro[]; faturas: TotalDeFatura[] } | undefined;
@@ -17,19 +16,6 @@ type Props = {
 const CLASSE_SETA =
   'flex size-7 shrink-0 items-center justify-center rounded-campo border border-borda text-tinta-fraca transition-colors hover:bg-realce hover:text-tinta';
 
-/**
- * Faixa de competencia: o mes atual em tipo grande, com setas para o mes
- * anterior e o seguinte, e — quando `totais` vier — os totais do mes por
- * membro e por fatura de cartao, calculados pelo mesmo `calcularResumo` que
- * a tela de Resumo usa.
- *
- * Componente de servidor, sem estado: `searchParams` so existe na pagina, e
- * e ela quem repassa competencia, conta e totais por prop — o layout do
- * grupo de rota nao recebe `searchParams`. As setas usam `next/link`, nao
- * `<a>`, porque a faixa vive dentro do casco persistente: um `<a>` cru
- * recarregaria o documento inteiro a cada troca de mes, remontando a barra
- * lateral e relendo a sessao.
- */
 export function FaixaCompetencia({ competencia, rota, conta, totais, filtroAtivo }: Props) {
   const sufixoConta = conta ? `&conta=${conta}` : '';
   const anterior = avancarCompetencia(competencia, -1);

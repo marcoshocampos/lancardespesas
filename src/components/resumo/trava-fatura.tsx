@@ -23,17 +23,11 @@ type Props = {
   competencia: Competencia;
   nome: string;
   travada: boolean;
-  /** Travar exige extrato registrado; sem ele o botao explica em vez de falhar. */
   temExtrato: boolean;
 };
 
 type Motivo = 'FATURA_TRAVADA' | 'SEM_EXTRATO' | 'NAO_EXISTE' | 'NAO_ESTAVA_TRAVADA';
 
-/**
- * As recusas do servidor em palavras. `switch` sem `default`: no dia em que
- * `ResultadoTrava` ganhar um motivo, o TypeScript reclama aqui em vez de a
- * tela mostrar uma mensagem vazia.
- */
 function textoDaRecusa(motivo: Motivo): string {
   switch (motivo) {
     case 'SEM_EXTRATO':
@@ -47,22 +41,6 @@ function textoDaRecusa(motivo: Motivo): string {
   }
 }
 
-/**
- * Fechar e reabrir o mês, ao lado do número que se acabou de conferir.
- *
- * Até esta tarefa a trava existia no banco, era respeitada por toda gravação e
- * **não tinha como ser acionada**: três mensagens da interface mandavam
- * "destrave a fatura" apontando para algo impossível de fazer pela tela. Era
- * trabalho de SQL.
- *
- * Os dois gestos pedem confirmação, e não só o destravar. O invariante 5 exige
- * explicitude ao destravar, mas travar também é consequente: deixa o mês
- * inteiro somente-leitura, e descobrir isso por acidente, ao tentar lançar, é
- * pior do que um diálogo a mais.
- *
- * Quem travou **não** vem da tela: a action resolve o membro pela sessão. O
- * cliente não tem como afirmar que foi outra pessoa.
- */
 export function TravaFatura({ contaId, competencia, nome, travada, temExtrato }: Props) {
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -71,8 +49,6 @@ export function TravaFatura({ contaId, competencia, nome, travada, temExtrato }:
   const mes = formatarCompetencia(competencia);
 
   function aoMudarAberto(proximo: boolean) {
-    // Fechar no meio do envio deixaria a transicao orfa e a mensagem de recusa
-    // sem onde aparecer. Mesma trava do dialogo de exclusao.
     if (pendente) return;
     setAberto(proximo);
     if (!proximo) setErro(null);
@@ -100,8 +76,6 @@ export function TravaFatura({ contaId, competencia, nome, travada, temExtrato }:
     });
   }
 
-  // Botao desabilitado tem que dizer por que: sem isto a pessoa fica clicando
-  // num controle morto sem relacao visivel com o campo vazio ao lado.
   const impedido = !travada && !temExtrato;
 
   return (

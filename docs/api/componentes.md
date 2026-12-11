@@ -522,3 +522,538 @@ Cada item é um link para o mês de destino do lançamento, com `destaque=<lanca
 lançamento com todas as parcelas canceladas não tem mês de destino, e aparece sem link. A data
 da compra vem sem fuso, e por isso `dataCurta` fatia o texto e não usa `Date`
 ([datas são `String`](../decisoes.md#datas-são-string-não-datetime)).
+
+## casco/barra-lateral.tsx
+
+Componente de cliente. A barra lateral fixa do casco: a identidade do sistema no topo, os
+destinos no meio e, no rodapé, o botão de tema seguido de `children`, que é a `Identidade` de
+quem está logado. Recebe só `children`.
+
+É de cliente por causa de `usePathname()` e `useSearchParams()`: precisa saber a tela atual, para
+destacar o destino, e a competência, para levá-la à tela seguinte. O layout do App Router não
+recebe `searchParams`, e é por isso que a barra lê sozinha (armadilha 9 de
+[`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)). `Identidade` é de servidor
+e chega como `children`, o único jeito de um componente de servidor viver dentro de um de cliente.
+
+- **Destinos, em ordem fixa** (`DESTINOS`): Despesas, Recorrentes, Resumo, Gráficos,
+  Configurações, Lixeira. Recorrentes fica logo depois de Despesas, e não junto de Configurações,
+  porque é da faixa de pendentes do Despesas que a pessoa vem cadastrar uma. Nenhum destino está
+  desabilitado hoje, mas o tipo aceita `rota: null`, que desenha o item apagado, com "em breve":
+  destino novo só entra na navegação depois que a página existir.
+- **A competência acompanha o link.** Todo destino leva `?competencia=` da URL atual, inclusive
+  Recorrentes e Configurações, que não têm filtro de mês e ignoram o parâmetro. É de propósito:
+  a barra lê o mês desta mesma query string, e derrubá-la numa tela sem mês faria a volta para
+  Despesas cair no mês corrente, e não no que a pessoa olhava.
+- **Destino atual** é o caminho igual à rota ou começando por `rota/`, para cobrir sub-rotas.
+- **Abaixo de 1180px** a barra tem `w-16` e fica só com ícones: o rótulo vira `sr-only`.
+- **`sticky top-0 h-dvh`** mantém a barra na altura da tela, com o tema e o sair à vista; sem
+  isso ela crescia com a página, e o rodapé só aparecia no fim de um mês comprido. O `self-start`
+  impede o flex do layout de esticar a barra, o que anularia o `sticky`. Numa janela baixa
+  quem rola é a lista de destinos (`min-h-0 overflow-y-auto`), e o rodapé continua à vista.
+- **O botão de tema fica numa faixa acima da identidade**: um é controle, o outro é informação
+  mais o sair, e na mesma linha "trocar tema" ficava ao lado de "encerrar sessão".
+
+Conversa com [`tema.tsx`](#cascotematsx) e com a `Identidade`; o `(app)/layout.tsx` a monta
+dentro de um `Suspense`, exigência do `useSearchParams()`.
+
+## casco/faixa-competencia.tsx
+
+Componente de servidor, sem estado. A faixa do topo das telas de mês: o mês em tipo grande, as
+setas para o anterior e o seguinte e, quando `totais` vem, o total do mês por membro e por fatura
+de cartão, calculado pelo mesmo `calcularResumo` do Resumo.
+
+Props: `competencia`, `rota` (`/despesas`, `/resumo` ou `/graficos`; Lixeira e Configurações não
+têm faixa de mês), `conta` (o filtro ligado, preservado nas setas), `totais` (membros e faturas)
+e `filtroAtivo` (mostra "Totais do mês inteiro, não do filtro", porque os totais não obedecem
+ao filtro de conta).
+
+`searchParams` só existe na página, então é cada página que monta a faixa e repassa competência,
+conta e totais; o layout do grupo de rota não os recebe (armadilha 9 de
+[`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)). As setas são `next/link`, e não
+`<a>`, porque a faixa vive dentro do casco persistente: um `<a>` recarregaria o documento a cada
+troca de mês, remontando a barra e relendo a sessão.
+
+## casco/identidade.tsx
+
+Componente de servidor, sem props. Quem está logado, no rodapé da barra lateral: a inicial, o
+nome (ou o e-mail, ou "Conta") e o botão de sair, que é uma server action inline chamando
+`signOut` com redirecionamento para `/entrar`. É de servidor porque `auth()` lê a sessão ali, e
+chega à `BarraLateral` como `children`.
+
+Abaixo de 1180px o nome vira `sr-only` com o resto da barra, e o botão de sair fica só com o
+ícone, o rótulo sempre em `sr-only`. Nessa largura a barra tem 64px, e inicial, espaço e botão
+lado a lado pediam 96: o sair vazava para fora da barra, e por isso eles empilham.
+
+## casco/tema-compartilhado.ts
+
+O pouco que o servidor e o cliente precisam saber em comum sobre o tema, num arquivo sem
+`'use client'`, porque o `layout.tsx` é de servidor e não pode importar de módulo de cliente.
+Duplicar o contrato convidaria as duas pontas a divergir no nome do cookie, o que falharia em
+silêncio.
+
+Exporta `COOKIE_TEMA` (`'tema'`, que só existe quando a pessoa forçou um tema),
+`ehTemaForcado(valor)` (a guarda de tipo) e o tipo `TemaForcado`, `'claro' | 'escuro'`. O
+`sistema` é a ausência do cookie, nunca um valor gravado.
+
+## casco/tema.tsx
+
+Componente de cliente. O botão de tema do rodapé da barra, sem props: um clique avança no ciclo
+`sistema`, `claro`, `escuro`. O porquê do cookie, e não do `localStorage`, e o que ele custa está
+em [o tema escuro guarda a escolha num cookie](../decisoes.md#o-tema-escuro-guarda-a-escolha-num-cookie-não-no-localstorage).
+
+- **Três estados, não dois.** Com dois, voltar a seguir o sistema sumiria no primeiro clique e
+  não haveria como recuperar, e seguir o sistema é o padrão que funciona em qualquer aparelho.
+- **O cookie é lido por `useSyncExternalStore`**, e não por um `useState` preenchido num efeito,
+  que renderiza duas vezes e dispara o `react-hooks/set-state-in-effect`. Não há divergência de
+  hidratação a temer: o servidor lê o mesmo cookie no `layout.tsx` e já renderiza o atributo.
+  No servidor, o snapshot é `sistema`.
+- **`escolher` grava, aplica e avisa.** Aplica `data-tema` no `<html>` na hora, sem esperar o
+  servidor, e é isso que torna a troca instantânea: o cookie serve ao próximo carregamento, não
+  a este. `sistema` apaga o cookie e **remove** o atributo, pois é a ausência dele que devolve a
+  decisão à media query do CSS. O cookie tem `SameSite=Lax` e um ano de validade, sem `Secure`
+  de propósito: em `localhost` o navegador o descartaria, e tema não é segredo. Mudar
+  `document.cookie` não dispara evento, então quem grava avisa os assinantes.
+- **Por aparelho e por navegador.** Celular e notebook guardam escolhas separadas. A limitação é
+  conhecida e aceita; guardar por pessoa exigiria uma tabela de preferências, que não existe.
+
+## configuracoes/campos-nome-e-cor.tsx
+
+Os campos de nome e de cor que as listas de Configurações têm em comum. Exporta `CampoNome`,
+`CampoNomeDoTerceiro` e `CampoCor`, todos sobre o `Input`. Id, `defaultValue`, foco e `aria-*`
+são de quem chama.
+
+As travas não são estilo. O `nome` das actions é `z.string().trim().min(1).max(40)` e a `cor` é
+`/^#[0-9a-fA-F]{6}$/` ([`actions/configuracao.ts`](servidor.md#actionsconfiguracaots)). Um nome só
+de espaços passa pelo `required`, vira string vazia no `trim` do servidor e faz o `parse`
+**lançar**, e em produção o Next entrega ao cliente só um digest: a tela mostraria "erro" sem
+dizer o que houve. O `pattern` fecha essa janela no navegador, o `maxLength` cobre o `.max(40)`
+e `type="color"` não produz valor fora de `#rrggbb`.
+
+- **`CampoNome`** fixa `name="nome"`, `required`, `maxLength` 40, o `pattern` "ao menos um
+  caractere que não seja espaço" e o `title` que o navegador mostra quando o `pattern` barra
+  (sem ele a mensagem nativa não diz qual é o formato).
+- **`CampoNomeDoTerceiro`** tem as mesmas travas, com o teto do terceiro
+  (`MAXIMO_DO_NOME_DO_TERCEIRO`, 80), o do texto livre de antes, para os nomes que já existiam
+  caberem.
+- **`CampoCor`** fixa `name="cor"`, `type="color"` e a `className`, a mesma nas três listas.
+
+São componentes, e não constantes exportadas, porque constante se usa pela metade: dava para
+importar o teto, esquecer o `pattern`, e a janela reabriria calada na próxima lista. Aqui as
+travas vêm juntas ou não vêm. O `Omit` do tipo tira do chamador até a chance de afrouxá-las:
+`type` entra na lista porque `pattern` é ignorado em `type="number"`, e o spread do chamador vem
+antes das props fixas.
+
+## configuracoes/lista-categorias.tsx
+
+Componente de cliente. A lista de categorias: criar, renomear, trocar a cor, arquivar e
+desarquivar. Recebe `categorias`, **todas**, arquivadas incluídas, porque é a única tela que as
+mostra e de onde se volta atrás. Arquivar não toca em lançamento: a categoria some das opções
+de lançamento novo e continua nos antigos. Chama as actions de categoria em
+[`actions/configuracao.ts`](servidor.md#actionsconfiguracaots).
+
+A tela tem três partes: as ativas, o formulário de nova categoria e, se houver, as arquivadas.
+Cada linha em repouso mostra a amostra da cor, o nome e os botões *Editar* e *Arquivar*; editar
+troca a linha pelo formulário (a lista só guarda qual id está aberto, então cada abertura
+recomeça com o estado zerado e o `defaultValue` da categoria atual), e na criação a cor
+começa num cinza neutro (`COR_INICIAL`), que é dado e não token, porque vai para o banco.
+
+- **`onSubmit` com `preventDefault`, nunca `action={}`.** O React 19 reseta o formulário quando
+  a transição termina, e `NOME_DUPLICADO`, a recusa que a tela existe para mostrar, chegaria
+  com o campo em branco. O `reset` acontece uma vez, só no sucesso de criar. O registro está
+  na armadilha 10 de [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam) e na seção
+  de [`conferencia-fatura.tsx`](#resumoconferencia-faturatsx). A validação do navegador
+  (`required`, `pattern`, `maxLength`) continua barrando o envio antes de o handler existir.
+- **`FormEvent.currentTarget` é lido de forma síncrona**, antes do `await`, porque ele é nulo
+  depois que o handler retorna.
+- **Recusa nunca fecha o formulário nem limpa o campo**: fechar faria a tela parecer que gravou.
+  `NOME_DUPLICADO` marca o campo de nome (`aria-invalid`, `aria-describedby`). Falha
+  (banco fora, rede) aparece pela mesma mensagem, mas é exceção, e não recusa.
+- **Os motivos de recusa saem do tipo do repositório**, e o `switch` da mensagem não tem
+  `default`: motivo novo quebra a compilação, em vez de cair no vazio, que é a recusa engolida
+  como sucesso. Em arquivar só `NAO_ENCONTRADO` é alcançável, mas os dois são tratados.
+- **Sem `toast`.** A linha muda de nome, de cor ou de bloco na própria lista, pelo
+  `revalidatePath` da action, e o aviso seria ruído sobre o que já está visível.
+- **O foco volta ao botão que abriu.** Sair da edição desmonta o campo que o tinha, e sem isso
+  ele cairia no `body`; a lista devolve ao *Editar* da linha. Arquivar move a linha de um `<ul>`
+  para o outro, e com ela o botão clicado: o efeito reencontra o botão pelo mesmo id, depois que
+  a lista nova chega. Por isso depende de `categorias` (identidade nova a cada resposta do
+  servidor) e não do clique, que focaria o nó que está para morrer.
+- O rótulo do botão de arquivar muda com a gravação em voo, mas o `aria-label` fica no
+  infinitivo, para o nome acessível não trocar no meio do clique.
+
+## configuracoes/lista-contas.tsx
+
+Componente de cliente. A lista de contas: editar nome, cor, dia de fechamento, dia de
+vencimento e se a conta está ativa, e criar conta nova. Recebe `contas`, **todas**, inativas
+incluídas: `/despesas` e `/resumo` filtram as ativas, e é desta tela que se volta atrás.
+Chama `acaoEditarConta` e `acaoCriarConta`
+([`actions/configuracao.ts`](servidor.md#actionsconfiguracaots)).
+
+O formulário de conta nova substitui o botão *Nova conta* em vez de aparecer abaixo dele: um
+botão vivo ao lado do formulário convidaria a clicar de novo no meio do preenchimento. É um
+componente à parte, e não uma variante do de edição, porque os dois diferem no que importa:
+só o de criação escolhe o `tipo`, não tem `ativa` (conta nasce ativa) e chama outra action.
+Criar escolhe o `tipo`, editar nunca o toca, e o motivo está em
+[criar conta escolhe o tipo](../decisoes.md#criar-conta-escolhe-o-tipo-editar-nunca-o-toca).
+No formulário novo, `ehCartao` é estado: os campos de dia aparecem e somem conforme a pessoa
+escolhe.
+
+- **Os dois dias do cartão** moram em `CamposDeCartao`, partilhado por criar e editar, para a
+  exigência nunca divergir: são os campos que `CARTAO_SEM_DIAS` recusa no servidor, e um
+  `required` corrigido só de um lado deixaria o outro mandando payload que o servidor rejeita.
+  Conta externa não os renderiza; ausentes do `FormData`, a gravação manda `null`.
+- **`diaDoFormulario`** devolve inteiro ou `null`. Campo ausente vira `null`, o valor certo
+  numa conta sem fatura; vazio também, para a action responder `CARTAO_SEM_DIAS`, que a tela
+  sabe mostrar. O que não pode acontecer é virar `0` (`Number('')` é zero): passaria pelo
+  `.nullable()` e morreria no `.min(1)` como exceção opaca.
+- **A recusa aponta os campos.** `CARTAO_SEM_DIAS` traz a mensagem pronta e os `campos` que
+  faltam, e `marcacaoDoCampo` os marca no input, para a pessoa saber qual dia falta.
+  `NOME_DUPLICADO` não é alcançável: `Conta.nome` não é único no schema, e duas contas de mesmo
+  nome, uma de cada pessoa, são dado legítimo; o tipo o traz porque a categoria precisa dele, e
+  é tratado para não precisar de `as` nem de `default`. A recusa nunca fecha o formulário nem
+  limpa o campo.
+- **`onSubmit` com `preventDefault`**, pelo mesmo motivo da lista de categorias (armadilha 10 de
+  [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)): com `action={}` a recusa
+  `CARTAO_SEM_DIAS` apareceria com os campos já de volta ao que está gravado. `ativa` é o único
+  campo controlado: é booleano, não há `defaultValue` que o React 19 possa restaurar, e vai
+  para a action direto do estado.
+- **Os rótulos ficam visíveis** aqui, ao contrário das categorias: são até cinco campos na
+  linha, e "fecha dia" e "vence dia" são dois números de dois dígitos lado a lado.
+- **Linha em repouso.** Mostra "Conta externa" ou "Cartão · fecha dia X · vence dia Y"; cartão
+  sem dia só existe em dado antigo ou vindo do Prisma Studio, e mostrar o buraco é melhor do que
+  escondê-lo, pois é ele que derruba o cálculo da competência na hora de lançar.
+- **O foco volta ao *Editar* da linha** ao sair da edição, como em
+  [`lista-categorias.tsx`](#configuracoeslista-categoriastsx).
+
+## configuracoes/lista-membros.tsx
+
+Componente de cliente. A lista das pessoas: nome, cor e quem absorve a sobra do rateio. Recebe
+`membros`. Não há "nova pessoa" nem exclusão: são duas, fixadas pela allowlist de e-mails do
+login ([`auth.ts`](servidor.md#authts)), e cadastrar aqui criaria alguém que não consegue entrar.
+O tipo `Membro` deixa o `email` de fora de propósito: é a chave da allowlist, `editarMembro` não
+o grava, e trocá-lo tiraria a pessoa do próprio sistema.
+
+- **Edição de nome e cor**, com os rótulos só para leitor de tela (são dois campos, e o nome já
+  aparece escrito no próprio campo). Segue o que as outras listas fazem: `onSubmit` com
+  `preventDefault` (armadilha 10 de
+  [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)), recusa que não fecha o
+  formulário, e foco devolvido ao *Editar* da linha. `NOME_DUPLICADO` não é alcançável, porque
+  `Membro.nome` não é único, mas o `switch` o trata, sem `default`.
+- **Pessoa inativa** aparece com "(inativa)" em vez de escondida, mas não há como reativar
+  por aqui: `editarMembro` grava nome e cor, e nada mais. Desativar pessoa não será
+  construído ([decisão](../decisoes.md#desativar-pessoa-não-será-construído)).
+- **`EscolhaDaSobra`** é o grupo de radio de quem fica com o centavo de sobra do rateio. É radio,
+  e não um `Switch` por linha, porque dois interruptores independentes permitem marcar zero ou
+  dois, e a invariante é que **exatamente um** membro absorva a sobra
+  ([a sobra de centavos](../decisoes.md#a-sobra-de-centavos-vai-sempre-para-o-mesmo-membro)). O
+  radio nativo já carrega a regra: o navegador desmarca o outro e o leitor de tela anuncia
+  "1 de 2". O `radio-group` do shadcn não foi instalado, para não acrescentar um componente
+  gerado por um único uso; `accent-acento` pinta o controle com o token da casa.
+- **A gravação é imediata**, no `onChange`, sem botão de salvar, e por isso o valor exibido é
+  otimista: `useOptimistic` segura a escolha nova durante a transição. Sem ele, o React
+  devolveria o radio ao valor antigo no primeiro render da transição, e o clique pareceria não
+  ter pegado. Terminada a transição, o valor volta a ser o do servidor: o novo, se gravou, ou o
+  antigo, se recusou, e então a mensagem ao lado explica. Um `role="status"` "Salvando…" é o
+  único aviso em voo, já que não há botão cujo rótulo o carregue.
+- **Zero membros marcados é estado possível no banco**, e uma das razões de a tela existir:
+  nenhum radio fica marcado e o aviso pede a escolha.
+
+## configuracoes/lista-terceiros.tsx
+
+Componente de cliente. A lista de terceiros, quem vai devolver um reembolso: criar, renomear,
+arquivar e desarquivar. Recebe `terceiros`, **todos**, arquivados incluídos, porque é a única
+tela que os mostra. Não se exclui terceiro, como não se exclui categoria: arquivar tira o nome
+das sugestões do painel e deixa os lançamentos como estão, e renomear muda o nome em todos eles
+([o terceiro como cadastro](../specs/2026-12-09-terceiros-como-cadastro-design.md)). Chama as
+actions de terceiro em [`actions/configuracao.ts`](servidor.md#actionsconfiguracaots).
+
+Tem a mesma forma da lista de categorias, sem cor, e vale o que está dito lá: `onSubmit` com
+`preventDefault` (a recusa de nome repetido chegaria com o campo em branco com `action={}`),
+recusa que não fecha o formulário nem limpa o campo, `currentTarget` lido antes do `await`, e
+foco devolvido ao botão que abriu, tanto ao sair da edição quanto depois de arquivar. O campo de
+nome é `CampoNomeDoTerceiro`, e o botão de editar não existe no bloco de arquivados, onde a
+única ação é desarquivar.
+
+## resumo/cartoes-resumo.tsx
+
+Os três números que alguém abre o Resumo para ver: o total que cada membro paga no mês e a
+fatura de cada conta de cartão, com a situação contra o extrato. Recebe `resumo` (`ResumoMes`,
+de [`totais.ts`](dominio.md#totaists)), `membros`, `contasCartao` e `valoresReaisPorConta`.
+
+Não há soma nem segunda fonte de verdade aqui: tudo sai do `ResumoMes` que a página monta com
+`calcularResumo`, mais `conferir` ([`conferencia.ts`](dominio.md#conferenciats)). Os mesmos números
+estão na matriz logo abaixo, e se um dia divergirem o erro está em como este componente lê o
+resumo, e não em dois cálculos.
+
+- **Cartão do membro.** O número grande é o *Cabe a* mais o *A receber*, com "próprio + metade"
+  embaixo e a parcela "+ a receber" só no mês em que há reembolso (sem ele o total é o próprio
+  *Cabe a*, e "+ R$ 0,00 a receber" seria ruído). A decisão está em
+  [o cartão mostra o que ela paga](../decisoes.md#o-cartão-de-cada-pessoa-mostra-o-que-ela-paga-no-mês-com-o-a-receber).
+- **Cartão da fatura.** Mostra o *Somado* da conta e o `SeloConferencia`.
+- **O nome do membro e o "Fatura X" são `span`, não heading.** Foi avaliado e recusado. `h2`
+  poria os três no degrau do `h2` que a conferência já usa para o nome do cartão, e o mesmo
+  cartão apareceria duas vezes no sumário. `h3` pularia nível, pois acima dos cartões não há
+  `h2`. O grupo é nomeado pelo `aria-label` da `section`, que já é um landmark `region`. E o que
+  está no cartão é um rótulo grudado num número: como `span`, o cartão é lido de uma vez
+  ("Nardy, R$ 474,25, R$ 423,75 próprio mais R$ 50,50 da metade"); como heading, a navegação
+  por H entregaria o nome e deixaria o número para trás.
+
+## resumo/conferencia-fatura.tsx
+
+Componente de cliente. A faixa onde se digita o que veio no extrato do cartão e se vê quanto ele
+diverge do que o sistema somou. Uma por conta de cartão, logo abaixo da matriz. Recebe `contaId`,
+`competencia`, `nome`, `somado`, `valorReal` e `status` (`StatusFatura`). Chama
+`acaoRegistrarValorReal` ([`actions/fatura.ts`](servidor.md#actionsfaturats)) e monta o
+`SeloConferencia` e a `TravaFatura`.
+
+O selo é o mesmo objeto do cartão lá em cima: aqui fica ao lado do campo, no momento de digitar,
+e lá responde de longe. O texto do estado diz as três situações do `StatusFatura` (`ABERTA`,
+`CONFERIDA`, `TRAVADA`), por um `switch` sem `default` de propósito: valor novo no enum vira erro
+de tipo, e não uma tela que mente. `CONFERIDA` é escrita de verdade, por `registrarValorReal`,
+quando o extrato bate, e desfeita quando o valor é corrigido para um que não bate
+([`CONFERIDA` é automática](../decisoes.md#conferida-é-automática-e-desfeita-quando-o-valor-muda)).
+
+- **`onSubmit` com `preventDefault`, nunca `action={enviar}`.** Este é o registro da escolha.
+  Com `action`, o React 19 reseta os campos não controlados assim que a transição do envio
+  termina, e aqui isso apagaria o valor do extrato recém-digitado exatamente quando o servidor
+  recusa por `FATURA_TRAVADA`, a recusa que esta faixa existe para mostrar. A medição (o campo
+  voltou ao valor gravado em t=806ms, no mesmo instante da mensagem de recusa, enquanto o
+  controle com `onSubmit` preservou o digitado até t=2001ms) está na armadilha 10 de
+  [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam). É a mesma forma do
+  [`painel-lancamento.tsx`](#despesaspainel-lancamentotsx) e das listas de Configurações. A
+  validação do navegador não muda com isso. Não "simplifique" de volta para `action={}`.
+- **O `key` do `CampoValor`** é `valorReal ?? 'vazio'`. O `useState` do campo lê o valor inicial
+  só na montagem, e sem a troca de chave ele ficaria preso no valor antigo depois de salvar.
+  Não conflita com o `onSubmit`: quem remonta o campo é a troca de `key`, não o reset do React.
+- **Valor inválido** (o parser recusa) vira a mensagem "Use o formato 1.234,56" sem chamar o
+  servidor. `currentTarget` é lido antes de qualquer `await`.
+- **Sucesso leva `toast`.** Gravar o extrato não muda nada visível por si só, porque o número
+  volta a aparecer no mesmo campo de onde saiu; sem o aviso a pessoa não sabe se salvou.
+- **Fatura travada desabilita campo e botão, mas isso é cortesia.** Quem recusa é o servidor, e
+  a recusa continua virando mensagem ("Essa fatura está travada…"), porque a fatura pode travar
+  entre o carregamento da página e o envio.
+- **A `TravaFatura` fica fora do `form`**: travar é um gesto próprio, com confirmação, e dentro
+  do formulário o botão do diálogo disputaria o submit.
+- O id do campo e o do estado levam o `contaId`, porque há uma faixa por cartão na mesma
+  página e `htmlFor` e `aria-describedby` têm que apontar para a desta faixa.
+
+## resumo/matriz-resumo.tsx
+
+A matriz de pessoas por conta, em três bandas: *Gastos do mês* (cada pessoa e o Conjunto),
+*Rateio do conjunto, 50/50* (a metade de cada um) e *Resultado*. Recebe `resumo`
+(`ResumoMes`), `competencia`, `membros` e `nomesDeConta` (o nome de cada coluna).
+
+Nenhuma soma, subtração ou ordenação de dinheiro acontece aqui: tudo vem pronto do `resumo`,
+que os cartões acima também leem, então os dois só divergem se um deles parar de ler daí. A
+tabela tem uma coluna por conta mais o *Total*, uma linha por pessoa em cada banda, e o fundo
+`realce` nas linhas fortes (*Cabe a*, *Total de*, *Somado*).
+
+- **Zero é "não gastou nada", e não "gastou zero reais".** A célula mostra um travessão
+  apagado, e o `sr-only` "zero" existe porque o travessão sozinho, num leitor de tela, tende a
+  virar "traço".
+- **As linhas *A receber* e *Total de* só existem no mês com reembolso**, aparecem em bloco, e
+  ficam entre os *Cabe a* e o *Somado*, que é onde respondem por que o *Somado* é maior que a
+  soma dos de cima: as linhas *Total de* fecham a conta e somam exatamente o *Somado*. É a única
+  exceção à regra de que a matriz mostra toda linha, com travessão quando zero: sem reembolso o
+  *Somado* fecha com a soma dos *Cabe a*, e duas linhas vazias permanentes sugeririam uma
+  lacuna que não existe. O `caption` acrescenta uma frase só nesse caso.
+- **A linha *A receber* e a lista abaixo leem de lugares diferentes** (armadilha 20 de
+  [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)): confira os dois se mexer
+  em um.
+
+## resumo/selo-conferencia.tsx
+
+O selo da situação da fatura contra o extrato (`SituacaoConferencia`, de `conferir`), com o mesmo
+texto e a mesma cor em todo lugar onde aparece. Recebe `situacao` e `diferenca`. Aparece duas
+vezes no Resumo, no cartão e na faixa de conferência, e é por isso que o texto, a classe e o
+próprio `Badge` moram aqui: duas cópias da tabela de situações é como elas passam a discordar.
+
+A tabela é `selo()`, um `switch` sem `default`. `diferenca` só é lido, nunca recalculado, e
+`BATE` e `SEM_EXTRATO` nem o usam. As quatro situações trazem fundo **e** tinta, e é isso que
+dá a mesma forma a todas: a que sobrar sem fundo herda o `bg-superficie-alta` do
+`variant="secondary"`, que em cima do cartão some (era o caso de `SEM_EXTRATO`, e o selo parecia
+texto solto ao lado de três pílulas). O `cn` resolve o conflito a favor da classe daqui, então
+quem manda na cor é esta tabela, e não a variante.
+
+`SEM_EXTRATO` usa `realce`, o cinza de destaque da casa, neutro de propósito: enquanto o extrato
+não chega não há o que comemorar nem do que se preocupar. Ele pesa contra o cartão o mesmo que
+os outros três (1,117:1 sobre `superficie`, entre o `positivo-fundo` com 1,137 e o
+`atencao-fundo` com 1,113; o `superficie-alta` pesava 1,043, e foi daí que o selo sumiu), e
+`tinta-fraca` sobre `realce` dá 5,03:1, acima do 4,5:1 que `text-xs` pede.
+
+## resumo/secao-a-receber.tsx
+
+Componente de cliente. A lista que explica a linha *A receber* da matriz: o que o casal pagou
+neste mês e alguém de fora vai devolver, agrupado por terceiro. Recebe `linhas`
+(`LinhaAReceber`, de [`servidor.md`](servidor.md#repositoriosresumots)), e o agrupamento vem de
+`agruparPorTerceiro` ([`a-receber.ts`](dominio.md#a-receberts)). A regra está em
+[a seção *A receber de terceiros*](../regras-de-negocio.md#a-seção-a-receber-de-terceiros) e a
+decisão em [a seção "A receber" não guarda data](../decisoes.md#a-seção-a-receber-não-guarda-data-e-não-atravessa-meses).
+
+- **Não aparece em mês sem reembolso**, a mesma regra das linhas da matriz: sem nada a receber,
+  o *Somado* fecha com a soma dos *Cabe a*, e uma seção vazia permanente sugeriria uma lacuna
+  que não existe.
+- **Fica logo abaixo da matriz**, e não numa tela própria, porque o número já está ali em cima:
+  lista e total a um palmo um do outro. Para duas ou três linhas por mês, uma entrada na barra
+  lateral seria navegação sem conteúdo.
+- **Um grupo por terceiro**, com o total em aberto dele. O grupo "Sem terceiro" junta os
+  reembolsos antigos, de antes de o nome ser obrigatório. O cabeçalho mostra o que está em aberto
+  e, quando parte já foi devolvida, "de" quanto.
+- **Marcar como recebido não altera número nenhum.** O valor está fora do gasto do casal e
+  dentro do *Somado* nos dois estados; a marca responde de quem ainda cobrar. Dívida aqui é
+  informação, não contabilidade. A marca é **da parcela deste mês**: num parcelado, receber
+  outubro não diz nada sobre novembro.
+- **O interruptor é otimista.** `ItemAReceber` guarda `recebido` em estado local e o troca na
+  hora; se o servidor recusar (`CONFLITO` ou falha), volta atrás e avisa por `toast`. Sem isso o
+  controle fica parado por meio segundo, e a pessoa clica de novo, mandando a marca contrária.
+  Chama `acaoMarcarReembolso` ([`actions/lancamento.ts`](servidor.md#actionslancamentots)) com a
+  `versao` da linha.
+
+## resumo/trava-fatura.tsx
+
+Componente de cliente. Fechar e reabrir o mês, ao lado do número que se acabou de conferir.
+Recebe `contaId`, `competencia`, `nome`, `travada` e `temExtrato`. Chama `acaoTravarFatura` e
+`acaoDestravarFatura` ([`actions/fatura.ts`](servidor.md#actionsfaturats)). Os desenhos estão em
+[travar exige o extrato](../decisoes.md#travar-fatura-exige-o-extrato-preenchido) e na
+[trava](../regras-de-negocio.md#trava).
+
+- **Os dois gestos pedem confirmação**, num `AlertDialog`, e não só o destravar. O invariante 5
+  exige explicitude ao destravar, mas travar também é consequente: deixa o mês inteiro
+  somente-leitura, e descobrir isso ao tentar lançar é pior do que um diálogo a mais. O texto do
+  diálogo diz o que passa a valer.
+- **Sem extrato registrado o botão *Fechar o mês* fica desabilitado**, com um `title` que diz
+  por quê, para a pessoa não ficar clicando num controle morto sem relação visível com o campo
+  vazio ao lado.
+- **Quem travou não vem da tela**: a action resolve o membro pela sessão
+  ([o membro vem da sessão](../decisoes.md#o-membro-que-travou-vem-da-sessão-não-da-tela)).
+- **Não fecha no meio do envio.** Com `pendente`, `onOpenChange` e a tecla Esc são ignorados,
+  porque fechar deixaria a transição órfã e a mensagem de recusa sem onde aparecer; é a mesma
+  trava do diálogo de exclusão.
+- **`textoDaRecusa`** traduz os quatro motivos (`SEM_EXTRATO`, `NAO_EXISTE`, `FATURA_TRAVADA`,
+  `NAO_ESTAVA_TRAVADA`) por um `switch` sem `default`: motivo novo em `ResultadoTrava` vira erro
+  de tipo, e não uma mensagem vazia. A recusa fica dentro do diálogo, que só fecha no sucesso,
+  quando então aparece o `toast`.
+
+## graficos/pecas.tsx
+
+O que os três gráficos têm em comum, para não divergirem no que é pura repetição (um tooltip de
+formato diferente entre gráficos da mesma tela faz a pessoa reaprender a ler a cada seção).
+Exporta quatro peças:
+
+- **`SemDado({ children })`**: mês sem dado não vira gráfico vazio, vira uma frase numa caixa
+  tracejada.
+- **`CaixaDaDica({ titulo, itens })`**: a dica do hover. Cada `ItemDaDica` tem `nome`,
+  `valorCentavos` e, opcional, `cor`, o quadradinho ao lado do nome (omitido em série única). O
+  texto usa a cor de tinta, nunca a da série: quem carrega identidade é o quadradinho, e valor
+  colorido fica ilegível justamente nas séries de tom mais claro.
+- **`Moldura({ titulo, explicacao, children })`**: a seção com o título e uma linha que diz o que
+  o gráfico responde.
+- **`mesCurto(competencia)`**: `AAAA-MM` vira `mar/26`, porque o eixo de mês não comporta o nome
+  inteiro.
+
+Tipos: `ItemDaDica`.
+
+## graficos/grafico-categorias.tsx
+
+Componente de cliente. Onde o dinheiro foi no mês: barras horizontais, da maior para a menor.
+Recebe `fatias` (`FatiaDeCategoria[]`, de `rankingDeCategorias`,
+[`graficos.ts`](dominio.md#graficosts)); sem fatia, mostra `SemDado`. Por que são três gráficos e
+não os quatro da spec, e o que a paleta custou, está em
+[os gráficos](../decisoes.md#os-gráficos-três-e-por-que-não-os-quatro-da-spec).
+
+- **Horizontal, e não vertical**, porque o rótulo é o nome da categoria: na vertical ele vira
+  texto girado ou cortado, e com treze categorias não cabe.
+- **A cor vem do banco**, a mesma da bolinha da grade, e é reforço, não identidade: cada barra
+  leva o nome ao lado e o valor na ponta. É isso que torna aceitável a paleta que o validador de
+  dataviz reprovou ([a paleta das categorias](../decisoes.md#a-paleta-das-categorias-reprovou-no-validador-e-mesmo-assim-ficou)).
+  Como dado, entra por `fill` inline, a mesma exceção à proibição de cor literal que a bolinha
+  da grade abre.
+- **A altura é por item** (`fatias.length * 32 + 16`, no mínimo 150), e não fixa: com altura
+  fixa, doze categorias dividiriam o espaço que três ocupam e as barras virariam fios.
+
+## graficos/grafico-evolucao.tsx
+
+Componente de cliente. O gasto mês a mês, **empilhado** em compras novas e parcelas de compras
+anteriores. Recebe `meses` (`MesDaEvolucao[]`, de `evolucaoMensal`) e `competenciaAtual`, o mês
+que se está olhando; sem mês, mostra `SemDado`. O porquê de empilhar está em
+[a evolução é empilhada para não mentir](../decisoes.md#a-evolução-mensal-é-empilhada-para-não-mentir):
+um mês em que ninguém lançou nada ainda aparece com valor, porque parcelas de compra antiga
+caem nele, e uma linha única desenharia isso como "gasto daquele mês". Empilhado, esses meses
+mostram a faixa de novas vazia, e a queda depois do mês corrente, que é parcelado terminando e
+não gasto diminuindo, se explica sozinha.
+
+- **A linha vertical "mês visto"** marca `competenciaAtual`: à direita dela não há compra nova
+  possível, só compromisso já assumido. Some se o mês não está na série.
+- **Anteriores embaixo, novas em cima**: o que varia de mês para mês é a compra nova, e série
+  que varia lê melhor longe da base.
+- **A legenda fica embaixo**: no topo ela disputaria a faixa com o rótulo da linha de
+  referência, e os dois se sobreporiam.
+- As cores das duas séries são tokens (`--color-grafico-novas` e `--color-grafico-anteriores`),
+  e o tema escuro vem de graça ([as cores das séries](../decisoes.md#as-cores-das-séries-são-token-não-literal)).
+  Sem animação (`isAnimationActive={false}`).
+
+## graficos/grafico-projecao.tsx
+
+Componente de cliente. O que já está comprometido daqui para a frente, a pergunta que a planilha
+nunca soube responder: uma aba por mês não enxerga a parcela que ainda vai cair. Recebe
+`projecao` (`Projecao`, de `projecao()`, [`graficos.ts`](dominio.md#graficosts)); sem mês, mostra
+`SemDado`. **Nada aqui é estimativa**: cada real é uma parcela já gravada, de compra já feita.
+Ver [projeção e alerta](../regras-de-negocio.md#9-projeção-e-alerta).
+
+O número grande (o total e "comprometidos até" o último mês) vem antes do gráfico de propósito:
+a resposta é "quanto" e "até quando", e a distribuição mês a mês é o detalhe de quem quiser
+olhar. Pôr o gráfico primeiro faria procurar no desenho uma informação que cabe numa linha. É
+série única, então sem legenda: o título já diz o que a barra é.
+
+## recorrentes/lista-recorrentes.tsx
+
+Componente de cliente. As despesas que se repetem todo mês (assinatura, seguro, mensalidade):
+a lista, o botão *Nova recorrente* e o formulário. Recebe `recorrentes`, `contas`, `categorias`
+e `membros` (só as opções que se **oferecem** para recorrente nova: contas ativas e categorias
+não arquivadas), e `competenciaPadrao`, o mês corrente no fuso de casa, vindo do servidor, como
+padrão do "a partir de". Chama `acaoCriarRecorrente` e `acaoEditarRecorrente`
+([`actions/recorrente.ts`](servidor.md#actionsrecorrentets)).
+
+**Cadastrar aqui não lança nada.** A recorrente só vira lançamento quando alguém clica na faixa
+do Despesas, mês a mês ([a decisão](../decisoes.md#recorrente-vira-lançamento-por-clique-não-por-abrir-o-mês)).
+O subtítulo da página `/recorrentes` diz isso em voz alta, porque "cadastrei e não apareceu"
+seria a primeira dúvida de quem usa. A lista não tem título próprio: ela é a página inteira, e
+o `h1` da página já diz *Recorrentes*. O estado `aberto` é `null` (fechado), `'nova'` (criando)
+ou o id de quem está sendo editada.
+
+- **Um formulário só, nos dois modos.** Ao contrário das contas, criar e editar têm exatamente
+  os mesmos campos; a única diferença é o interruptor *Ativa*, que só faz sentido em quem já
+  existe. Mudar o valor vale para os próximos meses, e o que já foi lançado não muda.
+- **`onSubmit` com `preventDefault`**, e não `action={}`: com `action`, o React 19 devolve os
+  campos não controlados ao valor inicial quando o envio termina, e a pessoa perde o que digitou
+  justamente quando há erro para corrigir (armadilha 10 de
+  [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)).
+- **Editando, conta e categoria da recorrente entram nas opções mesmo aposentadas**
+  (`contasOferecidas`, `categoriasOferecidas`). É a armadilha 11 de
+  [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam) na forma daqui: um `Select`
+  cujo `defaultValue` não está na lista cai na primeira opção em silêncio, e salvar trocaria a
+  conta e a categoria sem ninguém ver.
+- **O escopo é um select só**: cada membro, mais "Conjunto". Um valor de membro vira
+  `PESSOAL` com `membroId`; "Conjunto" não manda membro. O padrão é o dono da recorrente ao
+  editar, e o primeiro membro ao criar.
+- Valor ilegível (`reaisParaCentavos` lança) vira "Valor inválido" sem chamar o servidor.
+
+## lixeira/lista-lixeira.tsx
+
+Componente de cliente. A lixeira: os lançamentos excluídos, com o botão de restaurar. Recebe
+`itens` (`ItemDaLixeira[]`, de [`repositorios/lixeira.ts`](servidor.md#repositorioslixeirats));
+sem itens, diz que está vazia e que nada é apagado de verdade. Chama `acaoRestaurarLancamento`
+([`actions/lancamento.ts`](servidor.md#actionslancamentots)) com a `versao` do item.
+
+É a única tela que não é de um mês e a única leitura **por lançamento**, e não por parcela
+(armadilha 21 de [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)). O que se
+procura é "o que eu acabei de excluir", e mostrar doze linhas de um parcelado mentiria sobre o
+que volta ao restaurar. Por isso cada item mostra o rótulo da faixa de parcelas
+(`rotuloDaFaixa`) e a faixa de meses em que elas caem (`faixaDeMeses`: "primeiro a último", ou o mês
+só quando é um), que nenhuma outra tela precisa. A data e hora da exclusão saem no fuso de
+casa. A lixeira não esvazia, e isso foi escolhido
+([a lixeira não esvazia](../decisoes.md#a-lixeira-não-esvazia-e-isso-foi-escolhido)).
+
+Restaurar pode ser recusado: `FATURA_TRAVADA` mostra a frase de `descreverTrava`
+([`trava.ts`](dominio.md#travats)), a mesma de qualquer gravação barrada; qualquer outro motivo
+é conflito de versão, "Alguém mexeu neste lançamento". Sucesso leva `toast`.
