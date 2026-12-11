@@ -44,14 +44,6 @@ describe('interpretarLinha', () => {
   });
 });
 
-// A planilha real e COLUNAR: a linha de grupos ("C6"/"OUTROS") e a primeira
-// linha nao-em-branco do arquivo; a linha de blocos ("Nardy", "Conjunto",
-// "Nardy > Nick"...) fica logo acima da linha de colunas ("Descricao",
-// "Valor", "Parcela", "Categoria"), cada nome de bloco na coluna onde ele
-// comeca. `linha(...)` monta uma linha de CSV a partir das celulas (uma por
-// coluna absoluta), e `q(...)` cerca um valor em aspas — necessario porque
-// "R$10,00" tem virgula, e sem aspas o divisor de CSV cortaria a celula ao
-// meio.
 function linha(...celulas: string[]): string {
   return celulas.join(',');
 }
@@ -61,13 +53,7 @@ function q(valor: string): string {
 }
 
 describe('interpretarPlanilha (formato colunar)', () => {
-  it('deriva a faixa de cada bloco do cabecalho: um bloco com Parcela (C6) e um sem Parcela (Outros)', () => {
-    // O bloco Conjunto (C6) tem as quatro colunas; o sub-bloco Nardy > Nick
-    // (Outros) so tem Descricao e Valor — a planilha real e assim (ver
-    // brief da Tarefa 16). O leitor deriva os offsets de cada um a partir
-    // do cabecalho, nao de uma posicao fixa; a linha TOTAL: aparece em
-        // colunas diferentes (1 para o bloco C6, 5 para o de Outros), e ainda
-    // assim e reconhecida e ignorada nos dois.
+  it('deriva a faixa de cada bloco do cabecalho, e ignora o TOTAL: de um bloco com Parcela (C6) e de um sem Parcela (Outros) em colunas 1 e 5', () => {
     const csv = [
       linha('', 'C6', '', '', '', 'OUTROS'),
       linha(''),
@@ -98,7 +84,6 @@ describe('interpretarPlanilha (formato colunar)', () => {
         valorCentavos: 500,
         parcelaAtual: 1,
         totalParcelas: 1,
-        // Nenhum sub-bloco de Outros tem coluna Categoria: cai em "Sem categoria".
         categoria: 'Sem categoria',
         contaTipo: 'EXTERNA',
         escopo: 'PESSOAL',
@@ -107,12 +92,7 @@ describe('interpretarPlanilha (formato colunar)', () => {
     ]);
   });
 
-  it('reconhece a linha de total pelo texto, nao pela posicao: rotulos em colunas bem diferentes sao ambos ignorados', () => {
-    // Celulas mescladas fazem "TOTAL:" mudar de coluna conforme o bloco.
-    // Aqui os dois blocos tem larguras diferentes (Nardy so Descricao+Valor,
-    // Nick as quatro colunas), entao os rotulos TOTAL: caem em colunas
-    // absolutas bem distantes (1 e 3) — um leitor com posicao fixa erraria
-    // um dos dois.
+  it('reconhece a linha de total pelo texto, nao pela posicao: celulas mescladas levam o TOTAL: para as colunas 1 e 3, e os dois sao ignorados', () => {
     const csv = [
       linha('', 'C6'),
       linha(''),
@@ -187,10 +167,7 @@ describe('interpretarPlanilha (formato colunar)', () => {
     ]);
   });
 
-  it('aborta e cita o cabecalho, a quantidade e a soma quando o sub-bloco de Outros nao esta no mapa', () => {
-    // "voce nao pode adivinhar" a quem o gasto pertence: um cabecalho de
-    // sub-bloco desconhecido tem que abortar em vez de pular a linha, e a
-    // mensagem precisa dizer o que esta em risco (nao so "desconhecido").
+  it('aborta em vez de pular a linha, citando o cabecalho, a quantidade e a soma em risco, quando o sub-bloco de Outros nao esta no mapa', () => {
     const csv = [
       linha('', 'OUTROS'),
       linha(''),
@@ -209,13 +186,7 @@ describe('interpretarPlanilha (formato colunar)', () => {
   });
 
   it('aborta com o mapa de producao quando o cabecalho nao esta nele', () => {
-    // Os testes acima passam um mapa fornecido pelo proprio teste ({} ou um
-    // mapa ficticio) — provam a funcao, mas nao a configuracao real. Este
-    // usa o DONO_DO_SUBBLOCO_OUTROS de producao (sem terceiro argumento),
-    // porque o aborto e a unica defesa contra descartar lancamento em
-    // silencio: se a normalizacao de cabecalho ficar permissiva demais, ou
-    // uma entrada larga demais for acrescentada ao mapa, e aqui que a
-    // suite percebe.
+    // Sem terceiro argumento: usa o mapa de producao, a unica defesa contra descartar lancamento.
     const csv = [
       linha('', 'OUTROS'),
       linha(''),
@@ -246,10 +217,7 @@ describe('interpretarPlanilha (formato colunar)', () => {
     );
   });
 
-  it('sub-bloco "Nick > Nardy" (com coluna Parcela) usa o mapa de producao e produz lancamento externo com dono Nick', () => {
-    // O PRIMEIRO nome e o dono do gasto, nao o segundo — resquicio de quando
-    // Outros era direcao de divida entre o casal. Este sub-bloco, ao
-    // contrario de Nardy > Nick, tem coluna Parcela na planilha real.
+  it('sub-bloco "Nick > Nardy" (com coluna Parcela) usa o mapa de producao: o primeiro nome e o dono, e o lancamento externo e de Nick', () => {
     const csv = [
       linha('', 'OUTROS'),
       linha(''),
