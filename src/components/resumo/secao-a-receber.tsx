@@ -8,26 +8,6 @@ import { formatarBRL } from '@/domain/money';
 import { acaoMarcarReembolso } from '@/server/actions/lancamento';
 import type { LinhaAReceber } from '@/server/repositorios/resumo';
 
-/**
- * A lista que explica a linha *A receber* da matriz: o que o casal pagou neste
- * mês e alguém de fora vai devolver.
- *
- * Fica logo abaixo da matriz, e não numa tela própria, porque o número já está
- * ali em cima — lista e total a um palmo um do outro, em vez de a pessoa ter
- * que lembrar de conferir noutro lugar. Para duas ou três linhas por mês, uma
- * entrada na barra lateral seria navegação sem conteúdo.
- *
- * **Não aparece em mês sem reembolso**, mesma regra das linhas da matriz: sem
- * nada a receber, o `Somado` fecha com a soma dos *Cabe a*, e uma seção vazia
- * permanente sugeriria uma lacuna que não existe.
- *
- * Marcar como recebido **não altera número nenhum**. O valor está fora do gasto
- * do casal e dentro do `Somado` nos dois estados; a marca responde de quem
- * ainda cobrar. Dívida aqui é informação, não contabilidade.
- *
- * A marca é **da parcela deste mês**: num parcelado, receber outubro não diz
- * nada sobre novembro.
- */
 export function SecaoAReceber({ linhas }: { linhas: LinhaAReceber[] }) {
   if (linhas.length === 0) return null;
 
@@ -55,7 +35,6 @@ export function SecaoAReceber({ linhas }: { linhas: LinhaAReceber[] }) {
   );
 }
 
-/** Quanto esta em aberto e, quando parte ja foi devolvida, de quanto. */
 function ValorEmAberto({ aberto, total }: { aberto: number; total: number }) {
   return aberto === total ? (
     <>
@@ -69,10 +48,6 @@ function ValorEmAberto({ aberto, total }: { aberto: number; total: number }) {
   );
 }
 
-/**
- * Os reembolsos de um terceiro no mes, com o total para cobrar dele. O grupo
- * sem terceiro junta os reembolsos antigos, de antes de o nome ser obrigatorio.
- */
 function GrupoAReceber({ grupo }: { grupo: GrupoDoTerceiro<LinhaAReceber> }) {
   const idTitulo = `a-receber-de-${grupo.terceiroId ?? 'sem-terceiro'}`;
 
@@ -97,9 +72,7 @@ function GrupoAReceber({ grupo }: { grupo: GrupoDoTerceiro<LinhaAReceber> }) {
 }
 
 function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
-  // Otimista de propósito: o interruptor responde na hora e volta atrás se o
-  // servidor recusar. Sem isso o controle fica parado por meio segundo e a
-  // pessoa clica de novo, mandando a marca contrária.
+  // Otimista: sem isso o controle fica parado e a pessoa clica de novo, mandando a marca contraria.
   const [recebido, setRecebido] = useState(linha.recebido);
   const [pendente, iniciar] = useTransition();
 

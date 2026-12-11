@@ -5,7 +5,6 @@ import { rotuloDaFaixa } from '@/domain/divisao';
 import { formatarBRL } from '@/domain/money';
 import type { ItemDaBusca, ResultadoDaBusca } from '@/server/repositorios/busca';
 
-/** Em que meses o lancamento aparece, no formato da Lixeira. */
 function faixaDeMeses(item: ItemDaBusca): string | null {
   if (!item.primeiraCompetencia || !item.ultimaCompetencia) return null;
   const primeiro = formatarCompetencia(item.primeiraCompetencia);
@@ -13,18 +12,11 @@ function faixaDeMeses(item: ItemDaBusca): string | null {
   return `${primeiro} a ${formatarCompetencia(item.ultimaCompetencia)}`;
 }
 
-/** "2026-11-05" vira "05/11/2026". A data vem sem fuso; nada de `Date` aqui. */
+// A data vem sem fuso: nada de Date aqui.
 function dataCurta(data: string): string {
   return `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
 }
 
-/**
- * Os resultados da busca, no lugar da grade do mes. Um item por LANCAMENTO,
- * como a Lixeira: parcelado e uma linha, com a faixa de meses, e nao doze.
- *
- * O cabecalho diz "em todos os meses" porque a faixa de totais logo acima e do
- * mes aberto — sem o aviso, ela pareceria descrever estes resultados.
- */
 export function ResultadosBusca({ resultado, termo }: { resultado: ResultadoDaBusca; termo: string }) {
   if (resultado.total === 0) {
     return (

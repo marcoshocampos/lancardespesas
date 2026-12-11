@@ -5,6 +5,14 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 
 ## Onde estamos
 
+**Em 2026-12-11 o código perdeu quase todos os comentários, e o porquê foi para
+[`api/`](api/README.md)**. Ficaram só os avisos que evitam bug,
+em até duas linhas. O contrato de cada export mora agora em `docs/api/`, um arquivo por camada,
+e `scripts/docs-api.test.ts` cobra a entrada de todo export de `src/domain/` e `src/server/`.
+Nenhuma linha de código mudou: um verificador comparou o código sem comentários antes e depois,
+camada por camada, e saiu da branch no último commit. O desenho está em
+[`specs/2026-12-11-comentarios-e-docs-api-design.md`](specs/2026-12-11-comentarios-e-docs-api-design.md).
+
 **Em 2026-12-10 o bloco 2 (terceiros como cadastro e o A receber agrupado) entrou na `main` e
 foi publicado, com migration, e em 2026-12-11 o usuário o conferiu na tela.** Quem vai
 devolver um reembolso deixa de ser texto livre: vira o cadastro `Terceiro`, em Configurações, e o
@@ -147,15 +155,15 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 273 passando e 102 pulados.** Saída literal:
+**`npm test` hoje: 275 passando e 102 pulados.** Saída literal:
 
 ```
- Test Files  20 passed | 6 skipped (26)
-      Tests  273 passed | 102 skipped (375)
+ Test Files  21 passed | 6 skipped (27)
+      Tests  275 passed | 102 skipped (377)
 ```
 
 **A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-10**: `375 passed
-(375)`, os 273 de cima mais os 102 de banco. Ela rodou depois de a branch de teste nova do Neon ser
+(375)` (antes do teste de cobertura de `docs/api/`), os 273 de cima mais os 102 de banco. Ela rodou depois de a branch de teste nova do Neon ser
 esvaziada pelo procedimento da armadilha 19 de [`arquitetura.md`](arquitetura.md).
 
 Os 102 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em seis
@@ -438,6 +446,19 @@ as redescubra achando que são tarefa:
    uma parcela a expressão colapsa e a soma fecha por álgebra
 3. **`ratear` produz `-0`** quando uma cota trunca para zero num valor negativo. **Nunca
    chega na tela:** `formatarBRL(-0)` imprime `R$ 0,00`, sem sinal — conferido
+
+Três achados da limpeza de comentários, **todos em código**, que a branch `docs-api` não tocou
+por só poder mexer em comentário:
+
+- **O texto de `lista-contas.tsx`** (perto da linha 416) diz "Desative só conta sem lançamento
+  nenhum…", e isso ficou velho depois da [armadilha 12](arquitetura.md#armadilhas-que-já-morderam):
+  conta desativada continua como coluna do Resumo nos meses em que teve movimento, e o mês abre
+- **A mensagem de `prisma/seed.ts`** (linha 25) manda "Preencha .env.local", e o segredo mora em
+  `.env` ([decisoes.md](decisoes.md))
+- **`registrarValorReal`, em `src/server/repositorios/fatura.ts`**, confere a trava `TRAVADA`
+  antes do `upsert`, e fora da transação dele. Se a outra pessoa travar a fatura nessa janela
+  (milissegundos), o `upsert` sobrescreve o `status` sem linha de auditoria, contra a invariante
+  5. Código anterior a esta branch
 
 As que saíram desta lista por terem sido resolvidas:
 

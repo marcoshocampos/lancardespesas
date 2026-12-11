@@ -28,11 +28,6 @@ const esquema = z
     membroId: z.string().optional(),
     ehReembolso: z.boolean().optional(),
     terceiroNome: z.string().trim().max(MAXIMO_DO_NOME_DO_TERCEIRO).optional(),
-    /**
-     * A Fatura da parcela que a tela descreve: a clicada, na edicao; a
-     * inicial, na criacao. Vira competencia base aqui, e o repositorio nunca
-     * ve a Fatura. Sem ela, a competencia sai da data, como sempre.
-     */
     fatura: z.string().regex(/^\d{4}-\d{2}$/).optional(),
     parcelaInicial: z.number().int().min(1).max(MAXIMO_DE_PARCELAS).optional(),
   })
@@ -44,7 +39,6 @@ const esquema = z
 const esquemaAlcance = z.enum(['SO_ESTA', 'ESTA_E_SEGUINTES', 'TODAS']);
 const esquemaNumero = z.number().int().min(1).max(MAXIMO_DE_PARCELAS);
 
-/** Troca a Fatura da parcela `numero` pela competencia base que o repositorio grava. */
 function paraEntrada(dados: z.infer<typeof esquema>, numero: number): EntradaLancamento {
   const { fatura, ...resto } = dados;
   return fatura ? { ...resto, competenciaManual: competenciaBaseDaFatura(fatura, numero) } : resto;
@@ -64,11 +58,6 @@ export async function acaoCriarLancamento(dados: unknown) {
   return resultado;
 }
 
-/**
- * `alcance` e `numero` chegam como `unknown` e passam por zod: action e porta
- * publica, e a tela nao e a unica que pode chama-la. Sem `numero`, a Fatura
- * descreve a parcela 1 — a tela sempre manda a parcela clicada.
- */
 export async function acaoEditarLancamento(
   id: string,
   versao: number,
@@ -102,7 +91,6 @@ export async function acaoExcluirLancamento(
 const esquemaReembolso = z.object({
   id: z.string().min(1),
   versao: z.number().int().min(1),
-  /** Qual parcela: o recebido e de cada mes, nao do lancamento inteiro. */
   numero: z.number().int().min(1),
   recebido: z.boolean(),
 });
@@ -112,7 +100,6 @@ export async function acaoMarcarReembolso(dados: unknown) {
   const { id, versao, numero, recebido } = esquemaReembolso.parse(dados);
   const resultado = await marcarReembolso(id, versao, numero, recebido);
   if (resultado.ok) {
-    // O Resumo mostra a lista; a grade mostra o selo de reembolso na linha.
     revalidatePath('/resumo');
     revalidatePath('/despesas');
   }
@@ -123,8 +110,6 @@ export async function acaoRestaurarLancamento(id: string, versao: number) {
   await exigirSessao();
   const resultado = await restaurarLancamento(id, versao);
   if (resultado.ok) {
-    // A grade do mes volta a mostrar as parcelas, o resumo volta a soma-las,
-    // e a lixeira perde a linha.
     revalidatePath('/despesas');
     revalidatePath('/resumo');
     revalidatePath('/lixeira');

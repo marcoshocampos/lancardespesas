@@ -6,10 +6,6 @@ type Props = {
   contaSelecionada: string | undefined;
 };
 
-/**
- * Chips de filtro por conta, no topo da grade. "Todos" limpa o filtro; cada
- * chip de conta leva o `conta` para a query string, preservando a competência.
- */
 export function ChipsConta({ competencia, contas, contaSelecionada }: Props) {
   return (
     <nav className="flex gap-2">

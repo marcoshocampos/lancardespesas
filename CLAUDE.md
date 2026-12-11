@@ -23,8 +23,10 @@ onde paramos, o que já funciona e qual é a próxima tarefa.
 | [`docs/specs/2026-12-06-melhorias-da-tela-design.md`](docs/specs/2026-12-06-melhorias-da-tela-design.md) | Design das quatro melhorias da tela: nome e data da compra, vírgula de app de banco e marca de conferido |
 | [`docs/specs/2026-12-09-total-secoes-e-terceiro-design.md`](docs/specs/2026-12-09-total-secoes-e-terceiro-design.md) | Design do bloco 1: total por pessoa no Resumo, seção do Despesas minimizável e nome do terceiro na linha |
 | [`docs/specs/2026-12-09-terceiros-como-cadastro-design.md`](docs/specs/2026-12-09-terceiros-como-cadastro-design.md) | Design do bloco 2: o terceiro como cadastro, o A receber agrupado por terceiro, e a migration que liga os nomes de hoje |
+| [`docs/specs/2026-12-11-comentarios-e-docs-api-design.md`](docs/specs/2026-12-11-comentarios-e-docs-api-design.md) | Design da limpeza de comentários: o que fica no código, o formato de `docs/api/` e o verificador |
 | [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md) | Comportamento detalhado e casos de borda |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Onde cada coisa mora no código, camada por camada, e as armadilhas já conhecidas |
+| [`docs/api/`](docs/api/README.md) | O contrato e o porquê de cada export, um arquivo por camada |
 | [`docs/verificacao-visual.md`](docs/verificacao-visual.md) | O roteiro da conferência tela a tela, que só o usuário consegue fazer |
 | [`docs/plans/fase-1/`](docs/plans/fase-1/README.md) | O plano de execução da Fase 1, uma etapa por arquivo |
 
@@ -77,6 +79,10 @@ Quebrar qualquer um destes é bug, não escolha de estilo.
 - **Idioma.** Vocabulário de domínio em português nos identificadores, sem acento
   (`competencia`, `rateio`, `lancamento`, `fatura`). Termos técnicos em inglês
   (`repository`, `handler`, `schema`). Comentários, commits e documentação em português.
+- **Comentários.** Só o aviso que evita bug não óbvio, em `//` de até duas linhas, sem JSDoc
+  descritivo e sem histórico. O contrato e o porquê de cada export vão para
+  [`docs/api/`](docs/api/README.md), e `scripts/docs-api.test.ts` cobra a entrada de todo
+  export de `src/domain/` e `src/server/`.
 - **Nunca commitar sem consultar o usuário.** Ele revisa o que entra em cada commit. Prepare
   as alterações, descreva o que mudou e qual seria a mensagem, e espere a autorização. Vale
   também para `push`, `--amend`, branch e PR. Editar arquivo e deixar sem commit está liberado.
@@ -86,7 +92,7 @@ Quebrar qualquer um destes é bug, não escolha de estilo.
 - **Commits** em português, no imperativo, explicando o porquê e não o quê.
 - **Testes** com Vitest no domínio, cobrindo os casos de borda de
   [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md). Playwright só nos fluxos críticos.
-  `npm test` roda 273 sem banco nem rede; `npm run test:banco` roda os 375, contra a branch de
+  `npm test` roda 275 sem banco nem rede; `npm run test:banco` roda os 377, contra a branch de
   teste do Neon em `DATABASE_URL_TESTE`. **Nunca ligue `TESTE_DESTRUTIVO=1` à mão** — a suíte
   apaga todo lançamento que encontra, e o runner existe para que apontá-la para produção não
   seja possível.

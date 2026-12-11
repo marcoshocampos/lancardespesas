@@ -4,28 +4,10 @@ import { ListaMembros } from '@/components/configuracoes/lista-membros';
 import { ListaTerceiros } from '@/components/configuracoes/lista-terceiros';
 import { prisma } from '@/server/db';
 
-/**
- * Sem `searchParams`: configuracao nao pertence a um mes. A barra lateral
- * carrega `?competencia=` ao trocar de tela, e esta pagina simplesmente ignora
- * o parametro.
- *
- * Por isso mesmo nada aqui e API dinamica, e sem esta linha o Next
- * prerenderizaria a rota no `next build` — o que significaria ler o banco de
- * PRODUCAO na hora de compilar e servir a lista congelada naquele instante.
- * `/despesas` e `/resumo` ja sao dinamicas porque dependem de `searchParams`;
- * esta precisa dizer.
- */
+// Sem isto o build prerenderiza a rota e le o banco de producao.
 export const dynamic = 'force-dynamic';
 
 export default async function Configuracoes() {
-  // Nenhuma das quatro leituras tem `where`: esta e a unica tela que mostra
-  // categoria arquivada, conta inativa, pessoa inativa e terceiro arquivado, e a unica de onde se
-  // volta atras. `/despesas` e `/resumo` continuam filtrando `arquivada: false`,
-  // `ativa: true` e `ativo: true`.
-  //
-  // A ordem de cada lista e a mesma das outras telas, para a pessoa reencontrar
-  // aqui o que viu la: categoria por nome, conta pela `ordem` (que e a ordem das
-  // colunas da matriz do Resumo, e nao se edita), pessoa por `criadoEm`.
   const [categorias, contas, membros, terceiros] = await Promise.all([
     prisma.categoria.findMany({ orderBy: { nome: 'asc' } }),
     prisma.conta.findMany({ orderBy: { ordem: 'asc' } }),
@@ -36,7 +18,7 @@ export default async function Configuracoes() {
     }),
   ]);
 
-  // Em JavaScript, como o painel e o Resumo: a collation do banco poe "fulana" depois de "Ze".
+  // Ordena em JS: a collation do banco poe "fulana" depois de "Ze".
   const terceirosOrdenados = [...terceiros].sort((a, b) =>
     a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }),
   );
@@ -53,8 +35,6 @@ export default async function Configuracoes() {
         <ListaTerceiros terceiros={terceirosOrdenados} />
         <ListaContas contas={contas} />
         <ListaMembros membros={membros} />
-        {/* Recorrentes saiu daqui para destino proprio na barra, logo depois
-            de Despesas: /recorrentes. */}
       </div>
     </div>
   );

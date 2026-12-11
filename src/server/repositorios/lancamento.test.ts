@@ -11,9 +11,7 @@ import {
 import { carregarLinhasDaGrade, carregarReembolsosDaCompetencia } from './resumo';
 import { buscarLancamentos } from './busca';
 
-// Este teste APAGA lancamentos, parcelas e rateios do banco apontado por
-// DATABASE_URL. Fica atras de um opt-in explicito para que um `npm test`
-// distraido nunca destrua dado real depois da importacao da planilha.
+// Apaga dado do banco apontado: so roda pelo npm run test:banco, nunca com TESTE_DESTRUTIVO=1 a mao.
 const podeDestruir = process.env.TESTE_DESTRUTIVO === '1';
 
 describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
@@ -21,23 +19,9 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   let membroId: string;
   let nomeDoC6: string;
 
-  // Conferir e limpar sao duas coisas, e mante-las na mesma funcao era o
-  // defeito. "Este banco tem dado que nao e meu?" so faz sentido UMA vez,
-  // antes de a suite gravar qualquer coisa: dali em diante todo lancamento no
-  // banco foi ela que criou, e reavaliar a guarda a cada caso derruba a suite
-  // no primeiro beforeEach depois de um caso que cria lancamento. Limpar, ao
-  // contrario, tem que acontecer SEMPRE — antes de cada caso e no fim. Por
-  // isso a conferencia fica no beforeAll e a limpeza no beforeEach; juntar as
-  // duas de novo, em nome de simplificar, e reintroduzir o bug.
   let bancoLiberado = false;
 
-  /** Recusa banco com dado real. Roda uma vez, antes da primeira gravacao. */
   async function exigirBancoLivre(): Promise<void> {
-    // A trava TESTE_DESTRUTIVO foi pensada para banco vazio. Depois da
-    // importacao da planilha, o mesmo comando apagaria os 35 lancamentos
-    // reais do casal sem aviso. A guarda reage ao que existe no banco, nao a
-    // uma convencao de nome — convencao de nome tambem se esquece de
-    // configurar. Se ha lancamento, recusa antes de qualquer deleteMany.
     const existentes = await prisma.lancamento.count();
     if (existentes > 0) {
       throw new Error(
@@ -48,10 +32,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     bancoLiberado = true;
   }
 
-  /** Apaga o que a suite escreveu; so roda depois da conferencia ter passado. */
   async function limpar(): Promise<void> {
-    // Sem esta exigencia, um refactor que mova a ordem das hooks — ou que
-    // perca o beforeAll — volta a apagar banco nao conferido, em silencio.
     if (!bancoLiberado) {
       throw new Error('limpar() chamada sem exigirBancoLivre() ter passado — nao apago nada.');
     }
@@ -59,41 +40,24 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     await prisma.parcela.deleteMany();
     await prisma.rateio.deleteMany();
     await prisma.lancamento.deleteMany();
-    // Terceiro nao tem seed: no banco de teste, todo terceiro foi a suite que
-    // criou. Depois dos lancamentos, que apontam para eles.
     await prisma.terceiro.deleteMany();
-    // Varios casos criam fatura TRAVADA; sem limpar aqui, rodar a suite duas
-    // vezes seguidas colide no unique(contaId, competencia) e deixa uma
-    // fatura travada residual que derruba os outros casos.
     await prisma.fatura.deleteMany();
   }
 
   beforeAll(async () => {
-    // A conferencia vem antes de tudo, e no mesmo hook das leituras de
-    // fixture: assim a ordem nao depende de como o vitest sequencia hooks
-    // irmaos. O que vem depois dela e so leitura.
     await exigirBancoLivre();
 
-    // Categoria e membro sao do seed, e `limpar()` nao toca em nenhum dos
-    // dois: reler a cada caso so gastava ida e volta ao Neon e sugeria uma
-    // instabilidade que nao existe. Lidos uma vez, sao fixture — e o mesmo
-    // registro vale para a suite inteira, sem depender do que o
-    // findFirstOrThrow sem orderBy devolveria na proxima chamada.
     categoriaId = (await prisma.categoria.findFirstOrThrow()).id;
     membroId = (await prisma.membro.findFirstOrThrow()).id;
-    // A recusa de trava traz o nome da conta; o seed chama a conta-c6 de algum
-    // nome, e o teste nao deve adivinhar qual.
     nomeDoC6 = (await prisma.conta.findUniqueOrThrow({ where: { id: 'conta-c6' } })).nome;
   });
 
+  // Conferir o banco e uma vez, no beforeAll; limpar e sempre, no beforeEach. Junta-los reintroduz o bug.
   beforeEach(async () => {
     await limpar();
   });
 
-  // O beforeEach so limpa ANTES de cada caso: sem isto, o ultimo caso da suite
-  // fica no banco depois do `vitest run` terminar. O banco e o de producao do
-  // casal — um lancamento fantasma aqui desloca o total que a importacao da
-  // planilha confere contra o extrato.
+  // O beforeEach so limpa antes de cada caso: sem este afterAll, o ultimo caso fica no banco.
   afterAll(async () => {
     await limpar();
   });
@@ -123,7 +87,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     });
   }
 
-  /** Cria um lancamento e falha o teste alto (com o motivo) se a criacao for recusada. */
   async function criarOk(dados: EntradaLancamento = entrada()): Promise<string> {
     const resultado = await criarLancamento(dados);
     if (!resultado.ok) {
@@ -146,7 +109,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   it('recusa a segunda gravacao concorrente em vez de sobrescrever', async () => {
     const id = await criarOk();
 
-    // Duas pessoas carregaram a versao 1 ao mesmo tempo.
     const primeira = await editarLancamento(id, 1, { ...entrada(), descricao: 'loja online (Nick)' });
     const segunda = await editarLancamento(id, 1, { ...entrada(), descricao: 'loja online (Nardy)' });
 
@@ -188,7 +150,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('recusa mover uma parcela de uma competencia livre para uma travada', async () => {
-    // Origem (2026-07) livre; destino (2026-08) travada.
     const id = await criarOk({ ...entrada(), dataCompra: '2026-07-01' });
     await travarFatura('2026-08');
 
@@ -216,7 +177,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     expect(salvo.statusReembolso).toBe('PENDENTE');
     expect(salvo.terceiro?.nome).toBe('Tia Cida');
     expect(salvo.terceiro?.chave).toBe('tia cida');
-    // O texto vai junto so para a volta ao deploy anterior (spec 4.3).
     expect(salvo.devedorNome).toBe('Tia Cida');
   });
 
@@ -275,8 +235,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
     const salvo = await comTerceiro(id);
     expect(salvo.statusReembolso).toBeNull();
-    // Sem isto, o terceiro ficaria pendurado num lancamento comum e
-    // reapareceria do nada se alguem religasse a marca.
     expect(salvo.terceiroId).toBeNull();
     expect(salvo.devedorNome).toBeNull();
     expect(await prisma.terceiro.count()).toBe(1);
@@ -297,7 +255,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
   it('a leitura ignora o terceiro de um lancamento sem a marca de reembolso', async () => {
     const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'Tia Cida' });
-    // O que o codigo velho deixaria: marca desligada, `terceiroId` para tras.
     await prisma.lancamento.update({ where: { id }, data: { statusReembolso: null } });
     expect((await comTerceiro(id)).terceiroId).not.toBeNull();
     const competencia = (await linhasDe(id))[0]?.competencia ?? '';
@@ -351,7 +308,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
     const { terceiroId } = await comTerceiro(id);
 
-    // Sem `terceiroNome`, como o painel manda com o campo desabilitado.
     const resultado = await editarLancamento(
       id,
       1,
@@ -368,7 +324,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
   it('so esta muda o valor de um reembolso antigo sem terceiro sem exigir o nome', async () => {
     const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
-    // O reembolso de antes do terceiro obrigatorio: marca ligada, terceiro nenhum.
     await prisma.lancamento.update({ where: { id }, data: { terceiroId: null, devedorNome: null } });
 
     const resultado = await editarLancamento(
@@ -399,7 +354,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     for (const pedaco of pedacos) expect(pedaco.terceiroId).toBe(terceiroId);
   });
 
-  /** O recebido de cada parcela do lancamento, na ordem do numero. */
   async function recebidas(id: string): Promise<boolean[]> {
     const parcelas = await prisma.parcela.findMany({
       where: { lancamentoId: id },
@@ -414,11 +368,8 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
     expect((await marcarReembolso(id, 1, 2, true)).ok).toBe(true);
 
-    // O defeito que levou o recebido para a parcela: receber outubro marcava
-    // novembro junto, e desmarcar um desmarcava todos.
     expect(await recebidas(id)).toEqual([false, true, false]);
 
-    // E o Resumo de cada mes le o estado da parcela DAQUELE mes.
     const competencias = (
       await prisma.parcela.findMany({ where: { lancamentoId: id }, orderBy: { numero: 'asc' } })
     ).map((p) => p.competencia);
@@ -435,7 +386,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     expect((await marcarReembolso(id, 1, 1, true)).ok).toBe(true);
     expect(await recebidas(id)).toEqual([true]);
 
-    // A versao do lancamento subiu na marcacao, entao desmarcar usa a 2.
     expect((await marcarReembolso(id, 2, 1, false)).ok).toBe(true);
     expect(await recebidas(id)).toEqual([false]);
   });
@@ -451,8 +401,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     });
     expect(resultado.ok).toBe(true);
 
-    // A edicao recria as parcelas do zero. Sem preservar pelo numero, quem ja
-    // devolveu a parcela 2 voltaria a dever porque alguem corrigiu a descricao.
     expect(await recebidas(id)).toEqual([false, true, false]);
   });
 
@@ -463,8 +411,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const resultado = await editarLancamento(id, 2, { ...entrada(), numeroParcelas: 2 });
     expect(resultado.ok).toBe(true);
 
-    // Como o nome do devedor: religar a marca depois nao pode trazer de volta
-    // um recebido de quando o lancamento era outra coisa.
     expect(await recebidas(id)).toEqual([false, false]);
   });
 
@@ -487,8 +433,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true, terceiroNome: 'Tia Cida' });
 
     const primeira = await marcarReembolso(id, 1, 1, true);
-    // Outra parcela, mesmo lancamento: o lock e do lancamento, como em toda
-    // gravacao dele. Quem marcou com a versao velha recarrega e marca de novo.
     const segunda = await marcarReembolso(id, 1, 2, true);
 
     expect(primeira.ok).toBe(true);
@@ -504,7 +448,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
     expect(resultado.ok).toBe(false);
     if (!resultado.ok) expect(resultado.motivo).toBe('NAO_E_REEMBOLSO');
-    // Marcar o que ninguem deve criaria reembolso pela porta dos fundos.
     expect((await prisma.lancamento.findUniqueOrThrow({ where: { id } })).statusReembolso).toBeNull();
     expect(await recebidas(id)).toEqual([false]);
   });
@@ -514,8 +457,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
     await expect(marcarReembolso(id, 1, 5, true)).rejects.toThrow();
 
-    // Lock e marca na mesma transacao: separados, a versao subiria sem marca
-    // nenhuma, e a proxima tentativa da tela cairia em CONFLITO.
     expect((await prisma.lancamento.findUniqueOrThrow({ where: { id } })).versao).toBe(1);
   });
 
@@ -532,7 +473,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
     const salvo = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
     expect(salvo.deletadoEm).toBeNull();
-    // Nao regera: as parcelas nunca sairam do banco, entao voltam identicas.
     const parcelasDepois = await prisma.parcela.findMany({
       where: { lancamentoId: id },
       orderBy: { numero: 'asc' },
@@ -544,7 +484,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   it('recusa restaurar para dentro de fatura travada depois da exclusao', async () => {
     const id = await criarOk();
     expect((await excluirLancamento(id, 1)).ok).toBe(true);
-    // A fatura trava DEPOIS: e o caso que a barreira da exclusao nao cobre.
     await travarFatura('2026-08');
 
     const resultado = await restaurarLancamento(id, 2);
@@ -594,7 +533,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('cria a partir da parcela 3, gravando so as parcelas 3 a 6', async () => {
-    // A Fatura de dezembro para a parcela 3 pos a base, a parcela 1, em outubro.
     const id = await criarOk({
       ...entrada(),
       numeroParcelas: 6,
@@ -613,7 +551,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('cria a partir da parcela 3 mesmo com a base num mes travado', async () => {
-    // A parcela 1 nao e gravada: o mes dela estar travado nao barra nada.
     await travarFatura('2026-10');
 
     const resultado = await criarLancamento({
@@ -663,7 +600,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   });
 
   it('edita so a parcela de dezembro de um parcelado com novembro travado', async () => {
-    // 3x a partir de outubro: 2026-10, 2026-11, 2026-12. Novembro fecha.
     const id = await criarOk({ ...entrada(), numeroParcelas: 3, competenciaManual: '2026-10' });
     const antes = await linhasDe(id);
     await travarFatura('2026-11');
@@ -677,13 +613,11 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     );
 
     expect(resultado).toEqual({ ok: true });
-    // O original fica com 1 e 2 — as MESMAS linhas — e passa a parar na 2.
     const original = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
     expect(original).toMatchObject({ parcelaInicial: 1, parcelaFinal: 2, versao: 2, valorCentavos: 2500 });
     expect((await linhasDe(id)).map((p) => [p.id, p.valorCentavos, p.competencia])).toEqual(
       antes.slice(0, 2).map((p) => [p.id, p.valorCentavos, p.competencia]),
     );
-    // A parcela 3 virou um lancamento so dela, com o valor novo, ainda "3/3".
     const novo = await prisma.lancamento.findFirstOrThrow({
       where: { id: { not: id } },
       include: { parcelas: true },
@@ -970,8 +904,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
       const marcados = await prisma.lancamento.findMany({ where: { recorrenteId: recorrente.id } });
       expect(marcados.map((l) => l.id)).toEqual([id]);
     } finally {
-      // A recorrente nao e limpa por `limpar()`; os lancamentos que apontam
-      // para ela tem que sair antes dela.
       await limpar();
       await prisma.recorrente.delete({ where: { id: recorrente.id } });
     }
@@ -998,7 +930,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     expect(novo.parcelas.map((p) => p.numero)).toEqual([3, 4, 5, 6]);
   });
 
-  /** O numero de cada parcela de lancamento vivo, em ordem: repetido e parcela em dois pedacos. */
   const numerosVivos = async () =>
     (
       await prisma.parcela.findMany({
@@ -1017,14 +948,10 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const doze12 = { ...entrada(), numeroParcelas: 12, competenciaManual: '2026-10' };
     const id = await criarOk(doze12);
 
-    // 1. Esta e as seguintes na 3: o original fica [1..2] de 12, e nasce [3..12].
     expect((await editarLancamento(id, 1, { ...doze12, valorCentavos: 3000 }, 'ESTA_E_SEGUINTES', 3)).ok).toBe(
       true,
     );
-    // 2. Todas no pedaco de antes, baixando o total ate a ponta dele.
     const baixar = await editarLancamento(id, await versaoDe(id), { ...doze12, numeroParcelas: 2 }, 'TODAS', 1);
-    // 3. Todas de novo, subindo o total de volta. Era aqui que [1..2] regerava
-    //    3..12, que ja eram do outro pedaco.
     await editarLancamento(id, await versaoDe(id), doze12, 'TODAS', 1);
 
     expect(await numerosVivos()).toEqual(doze);
@@ -1066,7 +993,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     expect(await versaoDe(id)).toBe(1);
   });
 
-  /** Tudo o que uma edicao sem mudanca nao pode tocar: os lancamentos e cada linha deles. */
   const fotografia = async () =>
     prisma.lancamento.findMany({
       orderBy: { criadoEm: 'asc' },
@@ -1090,7 +1016,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const resultado = await editarLancamento(id, 1, { ...entrada(), numeroParcelas: 4 }, 'SO_ESTA', 2);
 
     expect(resultado).toEqual({ ok: true });
-    // Dividir sem mudar nada nao tem volta: nao ha como juntar os pedacos.
     expect(await fotografia()).toEqual(antes);
   });
 
@@ -1106,7 +1031,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const id = await criarOk(conjunto);
     const antes = await fotografia();
 
-    // A tela manda a pessoa mesmo em conjunto; o que vale e o membro gravado, nulo.
     const resultado = await editarLancamento(id, 1, conjunto, 'ESTA_E_SEGUINTES', 3);
 
     expect(resultado).toEqual({ ok: true });
@@ -1122,8 +1046,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
       terceiroNome: 'Tia Cida',
     };
     const id = await criarOk(reembolso);
-    // Um lancamento migrado guarda a grafia que tinha; o terceiro ficou com a
-    // mais usada. Quem diz se o terceiro mudou e o id, nao o texto.
     await prisma.lancamento.update({ where: { id }, data: { devedorNome: 'tia cida' } });
     const antes = await fotografia();
 

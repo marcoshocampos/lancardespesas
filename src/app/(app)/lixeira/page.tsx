@@ -1,14 +1,6 @@
 import { ListaLixeira } from '@/components/lixeira/lista-lixeira';
 import { carregarLixeira } from '@/server/repositorios/lixeira';
 
-/**
- * A lixeira. **A única tela do sistema que não é de um mês** — o que se procura
- * aqui é "o que eu acabei de excluir", não "o que foi excluído em setembro".
- *
- * Por isso não há `FaixaCompetencia`. A barra lateral ainda manda
- * `?competencia=` no link, e a página ignora, como Configurações já fazia: é
- * esse parâmetro ignorado que preserva o mês ao voltar para Despesas.
- */
 export default async function LixeiraPage() {
   const itens = await carregarLixeira();
 

@@ -31,11 +31,6 @@ describe('ratear', () => {
   });
 
   it('a sobra segue a ordem da lista recebida, nao a ordem de criacao dos membros', () => {
-    // ratear() nao sabe quem foi criado primeiro — quem absorve a sobra e quem
-    // o chamador colocou primeiro na lista de pesos. E o repositorio (resumo.ts)
-    // quem decide essa ordem, lendo o campo Membro.absorveSobra. Mesmo que NICK
-    // tenha sido cadastrado depois de NARDY, se ele vier primeiro na lista —
-    // porque e ele quem tem absorveSobra=true — e ele quem fica com o centavo.
     const cotas = ratear(10001, pesosMeioAMeio([NICK, NARDY]));
     expect(cotas).toEqual([
       { membroId: NICK, valorCentavos: 5001 },
@@ -91,8 +86,6 @@ describe('pesosMeioAMeio', () => {
   });
 
   it('recusa lista vazia em vez de devolver rateio nenhum', () => {
-    // Devolver [] aqui gravava lancamento de conjunto sem rateio, e o erro
-    // so aparecia depois, na leitura do mes inteiro.
     expect(() => pesosMeioAMeio([])).toThrow('Rateio exige ao menos um membro');
   });
 });

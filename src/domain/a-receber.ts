@@ -1,38 +1,18 @@
-/**
- * A secao *A receber de terceiros* do Resumo, agrupada por terceiro: o total de
- * cada um para cobrar no mes (pedido 5; spec 2026-12-09-terceiros-como-cadastro,
- * 3.3). Puro porque e dinheiro somado, e o PDF do bloco 4 vai precisar do mesmo
- * agrupamento.
- */
-
-/** O minimo de uma linha do A receber que o agrupamento olha. */
 export type LinhaParaAgrupar = {
-  /** `null` e reembolso antigo, de antes de o terceiro ser obrigatorio. */
   terceiroId: string | null;
   terceiroNome: string | null;
-  /** O valor DA PARCELA, em centavos: e o que cai neste mes. */
   valorCentavos: number;
-  /** Se ja devolveram esta parcela. */
   recebido: boolean;
 };
 
 export type GrupoDoTerceiro<L extends LinhaParaAgrupar> = {
-  /** `null` no grupo *Sem terceiro*. */
   terceiroId: string | null;
   terceiroNome: string | null;
-  /** Na ordem em que chegaram: a do repositorio, data da compra e depois parcela. */
   linhas: L[];
   totalCentavos: number;
-  /** A soma das linhas ainda nao devolvidas. */
   abertoCentavos: number;
 };
 
-/**
- * Um grupo por terceiro, em ordem alfabetica do nome, sem diferenca de acento
- * nem de caixa; o grupo sem terceiro, se houver, por ultimo. O agrupamento e
- * pelo id, e nao pelo nome: dois terceiros nunca tem a mesma chave, mas o id e
- * o que a linha carrega de certo.
- */
 export function agruparPorTerceiro<L extends LinhaParaAgrupar>(
   linhas: readonly L[],
 ): GrupoDoTerceiro<L>[] {

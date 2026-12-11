@@ -12,7 +12,6 @@ describe('dataDaRecorrente', () => {
   });
 
   it('data no mes ANTERIOR quando a cobranca vem depois do fechamento', () => {
-    // Dia 15, cartao que fecha dia 4: a cobranca de 15/11 esta na fatura de dezembro.
     expect(dataDaRecorrente('2026-12', 15, cartao(4))).toBe('2026-11-15');
   });
 
@@ -30,10 +29,6 @@ describe('dataDaRecorrente', () => {
   });
 
   it('usa o dia 1 quando o calendario poria a cobranca na fatura errada', () => {
-    // Dia 31, fechamento 30, competencia de marco: a cobranca cairia em
-    // fevereiro, que vira dia 28 — e o fechamento de fevereiro tambem vira 28,
-    // pondo a compra na fatura de FEVEREIRO. Sem a correcao, editar esse
-    // lancamento o mudaria de mes.
     const data = dataDaRecorrente('2027-03', 31, cartao(30));
     expect(data).toBe('2027-03-01');
     expect(competenciaDeCartao(data, 30)).toBe('2027-03');
@@ -47,10 +42,7 @@ describe('dataDaRecorrente', () => {
     expect(() => dataDaRecorrente('2026-12', 32, externa)).toThrow('Dia da recorrente invalido');
   });
 
-  it('SEMPRE devolve data que a regra do cartao poe na competencia pedida', () => {
-    // A propriedade que importa, varrida inteira: todo dia, todo fechamento,
-    // tres anos de competencias — fevereiro comum e bissexto incluidos. E ela
-    // que garante que editar um lancamento gerado nao o muda de mes.
+  it('SEMPRE devolve data que a regra do cartao poe na competencia pedida, varrendo todo dia, fechamento e mes de tres anos', () => {
     let competencia = '2026-01';
     for (let m = 0; m < 36; m += 1) {
       for (let fechamento = 1; fechamento <= 31; fechamento += 1) {
@@ -99,9 +91,7 @@ describe('recorrentesPendentes', () => {
     expect(recorrentesPendentes([r('a', { ativa: false })], '2026-12', vazio, vazio)).toHaveLength(0);
   });
 
-  it('nao oferece de novo a que ja gerou lancamento neste mes', () => {
-    // Inclusive se o lancamento foi para a lixeira: excluir e o jeito de pular
-    // um mes, e quem chama monta `jaGeradas` contando os excluidos.
+  it('nao oferece de novo a que ja gerou lancamento neste mes, inclusive se foi para a lixeira', () => {
     expect(recorrentesPendentes([r('a'), r('b')], '2026-12', new Set(['a']), vazio).map((x) => x.id)).toEqual(['b']);
   });
 

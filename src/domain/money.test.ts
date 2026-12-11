@@ -63,7 +63,6 @@ describe('formatarValorDoCampo', () => {
 });
 
 describe('normalizarDigitacao', () => {
-  // Cada linha e o texto que o campo tem DEPOIS da tecla, e o que ele passa a mostrar.
   it('preenche os centavos pela direita, como app de banco', () => {
     expect(normalizarDigitacao('1', false)).toBe('0,01');
     expect(normalizarDigitacao('0,012', false)).toBe('0,12');

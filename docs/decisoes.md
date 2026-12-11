@@ -546,7 +546,7 @@ precise dela tão cedo, e paginar uma lista vazia é código a manter sem nada a
 
 **Onde:** `criarConta` em `repositorios/configuracao.ts`, e `acaoCriarConta` nas actions.
 
-`editarConta` deixa `tipo` de fora de propósito, e o motivo está no comentário dela: trocar o
+`editarConta` deixa `tipo` de fora de propósito, e o motivo está na entrada dela em [`api/servidor.md`](api/servidor.md#repositoriosconfiguracaots): trocar o
 tipo de uma conta que já tem fatura conferida não é edição, é migração de dado. **Criar é o
 único momento em que essa escolha acontece pela tela**, e o formulário diz isso em voz alta.
 

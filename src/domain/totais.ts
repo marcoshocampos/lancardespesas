@@ -1,7 +1,6 @@
 import type { Centavos } from './money';
 import type { Cota } from './rateio';
 
-/** Chave da coluna que soma todas as contas. */
 export const COLUNA_TOTAL = 'TOTAL';
 
 export type ParcelaResumo = {
@@ -10,11 +9,9 @@ export type ParcelaResumo = {
   membroId?: string;
   valorCentavos: Centavos;
   cotas?: Cota[];
-  /** Alguem de fora vai devolver. Entra na fatura, sai do gasto do casal. */
   ehReembolso?: boolean;
 };
 
-/** Uma linha da matriz: contaId para valor, mais a coluna COLUNA_TOTAL. */
 export type LinhaMatriz = Record<string, Centavos>;
 
 export type ResumoMes = {
@@ -23,25 +20,7 @@ export type ResumoMes = {
   conjunto: LinhaMatriz;
   metade: Record<string, LinhaMatriz>;
   totalGeral: Record<string, LinhaMatriz>;
-  /**
-   * O que alguem de fora deve devolver, por pessoa. Fica FORA de `pessoal`,
-   * `conjunto`, `metade` e `totalGeral`, e DENTRO de `somado`.
-   *
-   * E o que a regra manda (regras-de-negocio.md, secao 6): o dinheiro saiu da
-   * conta, entao esta na fatura; mas nao e gasto do casal, entao nao entra no
-   * relatorio. A identidade contabil muda de forma por causa disso:
-   * `somado` = soma dos `totalGeral` + soma dos `reembolso`.
-   */
   reembolso: Record<string, LinhaMatriz>;
-  /**
-   * O que cada pessoa paga no mes: `totalGeral + reembolso`, por conta e no
-   * total. E o numero do cartao do Resumo e da faixa do Despesas.
-   *
-   * Existe porque o reembolso sai do gasto do casal mas nao sai do bolso de
-   * quem pagou: a pessoa paga agora e recebe do terceiro depois. Com ele, a
-   * identidade da planilha volta a fechar a vista:
-   * `somado` = soma dos `totalComReembolso`, coluna por coluna.
-   */
   totalComReembolso: Record<string, LinhaMatriz>;
   somado: LinhaMatriz;
 };
@@ -57,18 +36,6 @@ function acumular(linha: LinhaMatriz, contaId: string, valor: Centavos): void {
   linha[COLUNA_TOTAL] = (linha[COLUNA_TOTAL] ?? 0) + valor;
 }
 
-/**
- * Matriz de pessoas por contas para uma competencia.
- *
- * As linhas seguem a escada da planilha: TOTAL de cada pessoa, TOTAL do conjunto,
- * METADE, TOTAL GERAL por pessoa e SOMADO. Cada linha e aberta por conta, com uma
- * coluna de total. Para uma conta de cartao, o SOMADO daquela coluna e a fatura.
- *
- * A planilha nao tinha a linha A RECEBER, e por isso nela o SOMADO fechava com a
- * soma dos TOTAL GERAL. Aqui nao fecha quando ha reembolso, e nao deveria: a
- * identidade e `somado = soma dos totalGeral + soma dos reembolso`, e por isso
- * `somado = soma dos totalComReembolso`.
- */
 export function calcularResumo(
   parcelas: ParcelaResumo[],
   membroIds: string[],
@@ -92,10 +59,6 @@ export function calcularResumo(
     if (!contasValidas.has(parcela.contaId)) {
       throw new Error(`Conta desconhecida no resumo: ${parcela.contaId}`);
     }
-    // Reembolso desvia para a linha propria ANTES de qualquer acumulo de
-    // gasto. As validacoes de membro e de rateio continuam valendo: um
-    // reembolso mal formado tem que gritar igual, e nao passar por ser
-    // reembolso.
     if (parcela.escopo === 'PESSOAL') {
       const membroId = parcela.membroId;
       if (!membroId) throw new Error('Parcela pessoal sem membro');
@@ -109,9 +72,6 @@ export function calcularResumo(
       if (somaCotas !== parcela.valorCentavos) {
         throw new Error('Rateio nao fecha com o valor da parcela');
       }
-      // Reembolso de conjunto nao entra em `conjunto` nem em `metade`: essas
-      // duas linhas respondem "quanto o casal gastou junto", e isto nao e
-      // gasto. A cota de cada um vira o que ele tem a receber.
       if (!parcela.ehReembolso) acumular(conjunto, parcela.contaId, parcela.valorCentavos);
       for (const cota of cotas) {
         const linha = (parcela.ehReembolso ? reembolso : metade)[cota.membroId];
@@ -119,7 +79,6 @@ export function calcularResumo(
         acumular(linha, parcela.contaId, cota.valorCentavos);
       }
     }
-    // A fatura e a fatura: o dinheiro saiu da conta, reembolso ou nao.
     acumular(somado, parcela.contaId, parcela.valorCentavos);
   }
 

@@ -14,7 +14,6 @@ describe('gerarParcelas', () => {
   });
 
   it('repete o valor quando a pessoa digita o valor da parcela', () => {
-    // moto: R$ 432,10 por parcela, 12x, comecando em julho de 2026.
     const parcelas = gerarParcelas({
       valorCentavos: 43210,
       origem: 'POR_PARCELA',

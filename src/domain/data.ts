@@ -1,4 +1,3 @@
-/** Data sem hora, no formato AAAA-MM-DD. Nunca use Date no dominio. */
 export type DataISO = string;
 
 const FORMATO = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -9,7 +8,6 @@ export function ultimoDiaDoMes(ano: number, mes: number): number {
   return dias[mes - 1] ?? 31;
 }
 
-/** O dia pedido, limitado ao ultimo dia que existe naquele mes. */
 export function diaClampeado(ano: number, mes: number, dia: number): number {
   return Math.min(dia, ultimoDiaDoMes(ano, mes));
 }

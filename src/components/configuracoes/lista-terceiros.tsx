@@ -43,11 +43,6 @@ type PropsFormulario =
   | { modo: 'criar' }
   | { modo: 'editar'; terceiro: Terceiro; onFechar: () => void };
 
-/**
- * Criar e renomear. `onSubmit` com `preventDefault`, e nao `action={...}`: com
- * `action` o React 19 reseta o formulario antes da resposta, e a recusa de nome
- * repetido chegaria com o campo em branco (ver `lista-categorias.tsx`).
- */
 function FormularioTerceiro(props: PropsFormulario) {
   const [erro, setErro] = useState<ErroDeFormulario | null>(null);
   const [pendente, iniciar] = useTransition();
@@ -59,7 +54,6 @@ function FormularioTerceiro(props: PropsFormulario) {
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    // Lido agora, sincronamente: `currentTarget` e nulo depois que o handler retorna.
     const formulario = evento.currentTarget;
     const entrada = { nome: String(new FormData(formulario).get('nome') ?? '') };
 
@@ -140,9 +134,7 @@ function FormularioTerceiro(props: PropsFormulario) {
 
 type PropsLinha = {
   terceiro: Terceiro;
-  /** Anota na lista qual linha acabou de trocar de bloco, para o foco a reencontrar. */
   onArquivado: () => void;
-  /** Ausente no bloco de arquivados: la a unica acao e desarquivar. */
   onEditar?: () => void;
 };
 
@@ -218,18 +210,12 @@ function LinhaTerceiro({ terceiro, onArquivado, onEditar }: PropsLinha) {
 
 const CLASSE_LINHA = 'border-b border-borda-suave px-5 py-2.5 last:border-0';
 
-/**
- * A lista de terceiros: criar, renomear, arquivar e desarquivar. Recebe TODOS,
- * arquivados inclusive — esta e a unica tela que os mostra. Nao se exclui um
- * terceiro, como nao se exclui categoria: arquivar tira das sugestoes do painel
- * e deixa os lancamentos como estao.
- */
 export function ListaTerceiros({ terceiros }: { terceiros: Terceiro[] }) {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const ultimaEdicaoRef = useRef<string | null>(null);
   const ultimoArquivamentoRef = useRef<string | null>(null);
 
-  // Sair da edicao desmonta o campo com foco: devolve ao "Editar" da linha.
+  // Devolve o foco ao botao que abriu; sem isto ele cai no body.
   useEffect(() => {
     if (editandoId !== null) {
       ultimaEdicaoRef.current = editandoId;
@@ -241,7 +227,7 @@ export function ListaTerceiros({ terceiros }: { terceiros: Terceiro[] }) {
     document.getElementById(idBotaoEditarTerceiro(alvo))?.focus();
   }, [editandoId]);
 
-  // Arquivar muda a linha de bloco: reencontra o botao depois que a lista nova chega.
+  // Depende da lista, e nao do clique: o botao so existe no bloco novo depois da resposta.
   useEffect(() => {
     const alvo = ultimoArquivamentoRef.current;
     if (alvo === null) return;

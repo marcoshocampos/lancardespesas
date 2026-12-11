@@ -21,19 +21,8 @@ type Props = {
   status: StatusFatura;
 };
 
-/**
- * O estado da fatura em palavras. Sao tres, nao dois: `StatusFatura`
- * (`prisma/schema.prisma`) tem `ABERTA`, `CONFERIDA` e `TRAVADA`.
- *
- * `CONFERIDA` passou a ser escrita de verdade: `registrarValorReal` a grava
- * quando o extrato bate com o somado, e a desfaz quando o valor e corrigido
- * para um que nao bate. Antes nada a escrevia e o enum mentia sobre o que o
- * sistema fazia.
- *
- * `switch` sem `default` de proposito, como em `selo()`: no dia em que o enum
- * ganhar um valor, o TypeScript reclama aqui em vez de a tela mentir.
- */
 function textoDoEstado(status: StatusFatura): string {
+  // switch sem default de proposito: enum novo vira erro de tipo aqui.
   switch (status) {
     case 'ABERTA':
       return 'Fatura aberta.';
@@ -44,20 +33,6 @@ function textoDoEstado(status: StatusFatura): string {
   }
 }
 
-/**
- * A faixa onde se digita o que veio no extrato do cartao e se ve o quanto ele
- * diverge do que o sistema somou. Uma por conta de cartao, logo abaixo da
- * matriz.
- *
- * O selo da situacao e o mesmo objeto que o cartao la em cima usa
- * (`selo-conferencia.tsx`) — aqui ele fica ao lado do campo, no momento de
- * digitar; la em cima, para responder de longe.
- *
- * Fatura travada desabilita campo e botao, mas isso e cortesia: quem recusa e
- * o servidor (`registrarValorReal`), e a recusa tratavel continua virando
- * mensagem na tela porque a fatura pode travar entre o carregamento da pagina
- * e o envio.
- */
 export function ConferenciaFatura({
   contaId,
   competencia,
@@ -71,30 +46,12 @@ export function ConferenciaFatura({
   const conferencia = conferir(somado, valorReal);
   const travada = status === 'TRAVADA';
 
-  // Id previsivel por conta, como `idBotaoEditar` na grade: ha uma faixa por
-  // cartao na mesma pagina, e `htmlFor`/`aria-describedby` precisam apontar
-  // para o campo desta faixa, nao para o da primeira.
   const idCampo = `extrato-${contaId}`;
   const idEstado = `estado-fatura-${contaId}`;
 
-  /**
-   * `onSubmit` com `preventDefault`, e NAO `action={enviar}`: com `action`, o
-   * React 19 reseta os campos nao controlados assim que a transicao do envio
-   * termina. Medido numa reproducao com este mesmo arranjo: o campo voltou ao
-   * valor gravado em t=806ms, no MESMO instante em que a mensagem de recusa
-   * apareceu; o caso de controle com `onSubmit` + `preventDefault` preservou o
-   * digitado ate o fim da amostragem (t=2001ms). Aqui isso apagaria o valor do
-   * extrato recem-digitado justo quando o servidor recusa por fatura travada —
-   * a unica recusa que esta faixa existe para mostrar. Mesma forma de
-   * `lista-categorias.tsx` e de `painel-lancamento.tsx`. Nao "simplifique" de
-   * volta para `action={}`.
-   *
-   * Isto nao conflita com o `key` do campo logo abaixo: quem remonta o campo
-   * com o valor novo depois de salvar e a troca de `key`, nao o reset do React.
-   */
+  // onSubmit com preventDefault, nunca action={}: o React 19 reseta o campo e apaga o extrato na recusa.
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    // Lido agora, sincronamente: `currentTarget` e nulo depois que o handler retorna.
     const dados = new FormData(evento.currentTarget);
 
     setErro(null);
@@ -114,9 +71,6 @@ export function ConferenciaFatura({
           setErro('Essa fatura está travada. Destrave para registrar um novo valor do extrato.');
           return;
         }
-        // Gravar o extrato nao muda nada visivel por si so — o numero volta a
-        // aparecer no mesmo campo de onde saiu. Sem o aviso, a pessoa nao tem
-        // como saber se salvou.
         toast.success(`Valor do extrato de ${nome} registrado`);
       } catch (e) {
         setErro(e instanceof Error ? e.message : 'Não foi possível salvar.');
@@ -145,9 +99,7 @@ export function ConferenciaFatura({
             <Label htmlFor={idCampo} className="text-xs font-normal text-tinta-fraca">
               Valor do extrato
             </Label>
-            {/* `key` obriga o campo a reler o valor gravado depois de salvar:
-                o `useState` do `CampoValor` le o valor inicial so na montagem,
-                e sem a troca de chave ele ficaria preso no valor antigo. */}
+            {/* A key forca o CampoValor a reler o valor gravado: ele so le o inicial na montagem. */}
             <CampoValor
               key={valorReal ?? 'vazio'}
               id={idCampo}
@@ -164,8 +116,7 @@ export function ConferenciaFatura({
           </Button>
         </form>
 
-        {/* Fora do `form` de proposito: e um gesto proprio, com confirmacao, e
-            dentro do formulario o botao do dialogo disputaria o submit. */}
+        {/* Fora do form de proposito: travar e gesto proprio, com confirmacao. */}
         <TravaFatura
           contaId={contaId}
           competencia={competencia}

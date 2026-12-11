@@ -1,7 +1,6 @@
 import { avancarCompetencia, type Competencia } from './competencia';
 import type { Centavos } from './money';
 
-/** Se o valor digitado pela pessoa e o de cada parcela ou o total da compra. */
 export type OrigemValor = 'POR_PARCELA' | 'TOTAL';
 
 export type EntradaParcelamento = {
@@ -17,24 +16,8 @@ export type ParcelaGerada = {
   competencia: Competencia;
 };
 
-/**
- * Um trecho contiguo das parcelas de uma compra, pelos numeros, `inicial` e
- * `final` inclusive. Um lancamento grava exatamente a faixa dele: dividir um
- * parcelado (editar so uma parcela, ou dela em diante) parte a faixa em
- * pedacos, cada um um lancamento.
- */
 export type Faixa = { inicial: number; final: number };
 
-/**
- * Gera as parcelas de um lancamento.
- *
- * Com origem TOTAL, a divisao e em centavos e a diferenca de arredondamento vai
- * na ULTIMA parcela, de modo que a soma seja sempre exatamente o total.
- *
- * Com `faixa`, devolve so as parcelas dela — as mesmas, centavo por centavo, que
- * a compra inteira teria naqueles numeros. E o que garante que dividir um
- * parcelado sem mudar o valor nao mexe em nenhuma parcela.
- */
 export function gerarParcelas(entrada: EntradaParcelamento, faixa?: Faixa): ParcelaGerada[] {
   const { valorCentavos, origem, numeroParcelas, competenciaBase } = entrada;
 

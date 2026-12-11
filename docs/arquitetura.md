@@ -36,24 +36,24 @@ testável em milissegundos, e é onde moram os bugs que custam caro.
 Funções puras. Argumentos entram, valor sai. **Nada de Prisma, `fetch`, `Date.now()` ou
 `new Date()`.** Cada arquivo tem um `.test.ts` irmão.
 
-| Módulo | O que garante | Interface |
+| Módulo | O que garante | API |
 |---|---|---|
-| `money.ts` | Dinheiro é inteiro em centavos, e entrada ambígua é recusada | `Centavos`, `reaisParaCentavos`, `formatarBRL`, `MAXIMO_DE_DIGITOS`, `formatarValorDoCampo`, `normalizarDigitacao`, `lerColagem` |
-| `data.ts` | Data sem fuso, como string `AAAA-MM-DD` | `DataISO`, `partesDaData`, `ultimoDiaDoMes`, `diaClampeado` |
-| `competencia.ts` | Em qual fatura um lançamento cai | `Competencia`, `competenciaDeCartao`, `competenciaDeContaExterna`, `competenciaDeDataISO`, `avancarCompetencia`, `competenciaBaseDaFatura`, `compararCompetencias`, `formatarCompetencia` |
-| `parcelamento.ts` | A soma das parcelas é exatamente o total; com faixa, gera só as parcelas dela | `OrigemValor`, `EntradaParcelamento`, `ParcelaGerada`, `gerarParcelas(entrada, faixa?)` |
-| `divisao.ts` | Como um lançamento se divide em pedaços por alcance, quem fica com o id original, e que total de parcelas cada alcance aceita | `Alcance`, `Faixa`, `PlanoDeDivisao`, `MAXIMO_DE_PARCELAS`, `LimitesDeParcelas`, `faixaDoLancamento`, `colunasDaFaixa`, `alcanceDaFaixa`, `planejarDivisao`, `limitesDeParcelas`, `faixaEscrita`, `descreverLimitesDeParcelas`, `parcelasDaFaixa`, `rotuloDaFaixa` |
-| `trava.ts` | Qual parcela bate numa fatura travada, e a frase que diz isso | `RAIO_DA_FATURA`, `Trava`, `ParcelaAlvo`, `competenciasTravadasDaConta`, `acharTrava`, `descreverTrava`, `divergenciaDaData` |
-| `rateio.ts` | A soma das cotas é exatamente o valor rateado | `PesoRateio`, `Cota`, `pesosMeioAMeio`, `ratear` |
-| `recorrencia.ts` | A data da recorrente e a triagem do que falta lançar, puras | `dataDaRecorrente`, `recorrentesPendentes` |
-| `terceiro.ts` | Quem vai devolver um reembolso é cadastro: o nome aparado, a chave sem acento e sem caixa que decide se dois nomes são o mesmo, e o que acontece com o nome digitado | `MAXIMO_DO_NOME_DO_TERCEIRO`, `nomeDoTerceiro`, `chaveDoTerceiro`, `SituacaoDoNome`, `situacaoDoNome` |
-| `a-receber.ts` | O agrupamento da seção *A receber de terceiros*: um grupo por terceiro, em ordem alfabética, *Sem terceiro* por último, com o aberto e o total de cada um | `LinhaParaAgrupar`, `GrupoDoTerceiro`, `agruparPorTerceiro` |
-| `busca.ts` | A busca por texto ou valor, sem acento, e o mês para onde o clique leva | `Busca`, `CandidatoDaBusca`, `normalizarTexto`, `interpretarBusca`, `correspondeABusca`, `competenciaDeDestino` |
-| `graficos.ts` | As três agregações dos gráficos, puras | `ParcelaDeGrafico`, `rankingDeCategorias`, `evolucaoMensal`, `projecao` |
-| `totais.ts` | A matriz de pessoas por contas, reproduzindo a planilha; `totalComReembolso` é o `Cabe a` mais o `A receber` de cada pessoa, por conta e na coluna Total | `COLUNA_TOTAL`, `ParcelaResumo`, `LinhaMatriz`, `ResumoMes`, `calcularResumo` |
-| `conferencia.ts` | O somado contra o valor real do extrato | `SituacaoConferencia`, `Conferencia`, `conferir` |
-| `agrupamento.ts` | Agrupa e soma por chave, para a tela não precisar contar | `ItemAgrupavel`, `Grupo`, `agrupar` |
-| `fixtures/mes-de-referencia.ts` | Mês inventado para os testes de total, com conjunto ímpar | `PARCELAS_DO_MES` |
+| `money.ts` | Dinheiro é inteiro em centavos, e entrada ambígua é recusada | [dominio.md#moneyts](api/dominio.md#moneyts) |
+| `data.ts` | Data sem fuso, como string `AAAA-MM-DD` | [dominio.md#datats](api/dominio.md#datats) |
+| `competencia.ts` | Em qual fatura um lançamento cai | [dominio.md#competenciats](api/dominio.md#competenciats) |
+| `parcelamento.ts` | A soma das parcelas é exatamente o total; com faixa, gera só as parcelas dela | [dominio.md#parcelamentots](api/dominio.md#parcelamentots) |
+| `divisao.ts` | Como um lançamento se divide em pedaços por alcance, quem fica com o id original, e que total de parcelas cada alcance aceita | [dominio.md#divisaots](api/dominio.md#divisaots) |
+| `trava.ts` | Qual parcela bate numa fatura travada, e a frase que diz isso | [dominio.md#travats](api/dominio.md#travats) |
+| `rateio.ts` | A soma das cotas é exatamente o valor rateado | [dominio.md#rateiots](api/dominio.md#rateiots) |
+| `recorrencia.ts` | A data da recorrente e a triagem do que falta lançar, puras | [dominio.md#recorrenciats](api/dominio.md#recorrenciats) |
+| `terceiro.ts` | Quem vai devolver um reembolso é cadastro: o nome aparado, a chave sem acento e sem caixa que decide se dois nomes são o mesmo, e o que acontece com o nome digitado | [dominio.md#terceirots](api/dominio.md#terceirots) |
+| `a-receber.ts` | O agrupamento da seção *A receber de terceiros*: um grupo por terceiro, em ordem alfabética, *Sem terceiro* por último, com o aberto e o total de cada um | [dominio.md#a-receberts](api/dominio.md#a-receberts) |
+| `busca.ts` | A busca por texto ou valor, sem acento, e o mês para onde o clique leva | [dominio.md#buscats](api/dominio.md#buscats) |
+| `graficos.ts` | As três agregações dos gráficos, puras | [dominio.md#graficosts](api/dominio.md#graficosts) |
+| `totais.ts` | A matriz de pessoas por contas, reproduzindo a planilha; `totalComReembolso` é o `Cabe a` mais o `A receber` de cada pessoa, por conta e na coluna Total | [dominio.md#totaists](api/dominio.md#totaists) |
+| `conferencia.ts` | O somado contra o valor real do extrato | [dominio.md#conferenciats](api/dominio.md#conferenciats) |
+| `agrupamento.ts` | Agrupa e soma por chave, para a tela não precisar contar | [dominio.md#agrupamentots](api/dominio.md#agrupamentots) |
+| `fixtures/mes-de-referencia.ts` | Mês inventado para os testes de total, com conjunto ímpar | [dominio.md#fixturesmes-de-referenciats](api/dominio.md#fixturesmes-de-referenciats) |
 
 **A fixture é a prova de paridade.** Se os totais dela deixarem de bater, o cálculo quebrou —
 não conserte o teste.
@@ -84,19 +84,19 @@ A ponte com o banco e a sessão. Aqui pode haver I/O; aqui **não** pode haver r
 
 ### Repositórios — leitura e gravação
 
-| Arquivo | Interface |
+| Arquivo | API |
 |---|---|
-| `repositorios/lancamento.ts` | `EntradaLancamento`, `RecusaTravada`, `RecusaTotal`, `ResultadoCriacao`, `ResultadoGravacao`, `ResultadoEdicao`, `criarLancamento`, `editarLancamento(id, versao, entrada, alcance = 'TODAS', numero?)`, `excluirLancamento(id, versao, alcance = 'TODAS', numero?)`, `marcarReembolso`, `restaurarLancamento` |
-| `repositorios/resumo.ts` | `LinhaGrade`, `LinhaAReceber`, `carregarParcelasDaCompetencia`, `carregarLinhasDaGrade`, `carregarReembolsosDaCompetencia` |
-| `repositorios/fatura.ts` | `ResultadoRegistroValorReal`, `ResultadoTrava`, `registrarValorReal`, `travarFatura`, `destravarFatura`, `carregarFatura`, `carregarTravadasAoRedor` |
-| `repositorios/recorrente.ts` | `carregarRecorrentes`, `criarRecorrente`, `editarRecorrente`, `carregarRecorrentesPendentes`, `lancarRecorrentes` |
-| `repositorios/graficos.ts` | `carregarParcelasParaGraficos` — lê parcelas de todas as competências, como a lixeira e a busca leem lançamentos |
-| `repositorios/lixeira.ts` | `ItemDaLixeira`, `carregarLixeira` |
-| `repositorios/busca.ts` | `LIMITE_DA_BUSCA`, `ItemDaBusca`, `ResultadoDaBusca`, `buscarLancamentos` — carrega todo lançamento fora da lixeira e filtra em memória |
-| `repositorios/terceiro.ts` | `TerceiroGravado`, `resolverTerceiro` (o `upsert` pela chave, dentro da transação do lançamento), `acharTerceiro` (a procura sem criar, para a edição saber se algo mudou) |
-| `repositorios/configuracao.ts` | `ResultadoConfiguracao`, `criarConta`, `criarCategoria`, `editarCategoria`, `arquivarCategoria`, `criarTerceiro`, `editarTerceiro`, `arquivarTerceiro`, `editarConta`, `editarMembro`, `definirQuemAbsorveSobra` |
+| `repositorios/lancamento.ts` | [servidor.md#repositorioslancamentots](api/servidor.md#repositorioslancamentots) |
+| `repositorios/resumo.ts` | [servidor.md#repositoriosresumots](api/servidor.md#repositoriosresumots) |
+| `repositorios/fatura.ts` | [servidor.md#repositoriosfaturats](api/servidor.md#repositoriosfaturats) |
+| `repositorios/recorrente.ts` | [servidor.md#repositoriosrecorrentets](api/servidor.md#repositoriosrecorrentets) |
+| `repositorios/graficos.ts` | [servidor.md#repositoriosgraficosts](api/servidor.md#repositoriosgraficosts) |
+| `repositorios/lixeira.ts` | [servidor.md#repositorioslixeirats](api/servidor.md#repositorioslixeirats) |
+| `repositorios/busca.ts` | [servidor.md#repositoriosbuscats](api/servidor.md#repositoriosbuscats) |
+| `repositorios/terceiro.ts` | [servidor.md#repositoriosterceirots](api/servidor.md#repositoriosterceirots) |
+| `repositorios/configuracao.ts` | [servidor.md#repositoriosconfiguracaots](api/servidor.md#repositoriosconfiguracaots) |
 
-**As três gravações de lançamento rodam dentro de `prisma.$transaction`**, e todo helper do
+**As cinco gravações de lançamento rodam dentro de `prisma.$transaction`**, e todo helper do
 módulo recebe um `ClienteBanco` em vez de fechar sobre o `prisma` global — é o que permite a
 mesma função servir dentro e fora da transação. Quem acrescentar gravação ali **tem que passar
 o `tx` adiante**; usar o `prisma` global dentro da transação escreve por fora dela, e o
@@ -217,8 +217,9 @@ carregar a grade e as recorrentes. Com `?destaque=<lancamentoId>`, a linha desse
 realça e rola até a vista — é o destino do clique num resultado.
 
 `painel-lancamento.tsx` é o arquivo mais denso desta camada: as armadilhas **10** e **11** e o
-caso latente do membro (armadilha 12) moram todos nele. Leia os comentários antes de
-simplificar qualquer coisa ali.
+caso latente do membro (armadilha 12) moram todos nele. Leia a seção dele em
+[`api/componentes.md`](api/componentes.md#despesaspainel-lancamentotsx) antes de simplificar qualquer
+coisa ali.
 
 ### `resumo/` — a matriz e a conferência
 
@@ -358,8 +359,9 @@ a migration `recorrentes`.
 ### `e2e/`
 
 `lancar-parcelado.spec.ts`, em Playwright, **pulado**: `/despesas` exige login com Google e o
-ambiente não completa o OAuth interativo. O cabeçalho do arquivo tem o passo a passo para
-habilitá-lo (salvar o `storageState` depois de um login manual). Ele **não** entra no
+ambiente não completa o OAuth interativo. O passo a passo para habilitá-lo (salvar o
+`storageState` depois de um login manual) está em
+[`api/scripts.md`](api/scripts.md#e2elancar-parceladospects). Ele **não** entra no
 `npm test`, que é `vitest run`.
 
 ---
@@ -385,6 +387,9 @@ entre carregamentos da mesma página.
 **Uma gravação nova:** lock otimista com `WHERE versao = ?`, barreira de fatura travada nos
 **dois sentidos** (de onde sai e para onde vai) sobre as **parcelas que a operação toca**, e
 resultado tratável em vez de exceção.
+
+**Export novo em `src/domain/` ou `src/server/`** ganha entrada em [`api/`](api/README.md);
+`scripts/docs-api.test.ts` falha sem ela.
 
 ---
 
@@ -448,17 +453,13 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     transição do envio termina, todo campo com `defaultValue` volta ao valor original —
     inclusive quando o servidor **recusou** a gravação.
 
-    **Medido numa reprodução** com esse mesmo arranjo (`action={fn}`, função síncrona
-    delegando a um `useTransition` interno): o campo voltou ao `defaultValue` em **t=806ms**,
-    no mesmo instante em que a mensagem de recusa apareceu. O caso de controle, com `onSubmit`
-    + `preventDefault`, preservou o que estava digitado até o fim da amostragem (**t=2001ms**).
-
-    Ou seja: com `action`, a pessoa perde o que digitou exatamente em `CONFLITO` e
-    `FATURA_TRAVADA` — as recusas em que a tela manda tentar de novo. Por isso
-    `despesas/painel-lancamento.tsx`, `resumo/conferencia-fatura.tsx` e as três listas de
+    Com `action`, a pessoa perde o que digitou exatamente em `CONFLITO` e `FATURA_TRAVADA` — as
+    recusas em que a tela manda tentar de novo. Por isso
+    `despesas/painel-lancamento.tsx`, `resumo/conferencia-fatura.tsx` e as quatro listas de
     `configuracoes/` usam `onSubmit` com `preventDefault`. **Não "simplifique" de volta para
-    `action={}`.** O registro completo está nos comentários de `painel-lancamento.tsx` (o
-    `enviar`) e de `conferencia-fatura.tsx`.
+    `action={}`.** A medição (t=806ms contra t=2001ms) está em
+    [`painel-lancamento.tsx`](api/componentes.md#despesaspainel-lancamentotsx), na seção do
+    formulário.
 
     A validação do navegador não muda com isso: `required`, `min` e `max` continuam barrando o
     envio antes de o handler existir.

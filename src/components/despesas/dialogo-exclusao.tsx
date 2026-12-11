@@ -24,12 +24,6 @@ import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { alcanceInicial, faixaDaLinha, opcoesDeAlcance, temAlcance, travaDoAlcance } from './alcance-da-linha';
 import { ControleAlcance } from './controle-alcance';
 
-/**
- * A grade mostra a PARCELA (`3/12`), mas excluir age sobre o alcance escolhido
- * — uma parcela, ela e as seguintes, ou todas. A confirmacao soletra quais
- * parcelas somem e em qual faixa de meses: a `competencia` da grade e a da
- * parcela clicada, e `avancarCompetencia` acha as pontas sem nova consulta.
- */
 function mensagemExclusao(linha: LinhaGrade, competencia: string, alvo: Faixa): string {
   const fim = 'Essa ação não pode ser desfeita por aqui.';
   if (linha.numeroParcelas <= 1) return `Excluir "${linha.descricao}"? ${fim}`;
@@ -51,18 +45,6 @@ type Props = {
   travadas: readonly FaturaTravada[];
 };
 
-/**
- * Substitui o balao cinza de confirmacao do sistema operacional por um
- * dialogo desenhado. O gatilho e o proprio botao de lixeira da linha; o
- * `AlertDialog` cuida de abrir sobre a grade, prender o foco e nunca fechar
- * por clique fora — essa ultima regra vem de dentro do proprio
- * `AlertDialogContent` do radix-ui (sempre previne o fechamento por
- * interacao externa), entao nao precisa reforco aqui.
- *
- * `negativo` e reservado para mensagem de erro em todo o resto do sistema; o
- * botao de confirmar exclusao e a unica excecao — aqui, e so aqui, e o momento
- * em que a acao destrutiva de fato acontece.
- */
 export function DialogoExclusao({ linha, competencia, travadas }: Props) {
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -71,16 +53,9 @@ export function DialogoExclusao({ linha, competencia, travadas }: Props) {
   const opcoes = opcoesDeAlcance(linha, competencia, travadas);
   const padrao = (): Alcance => (temAlcance(linha) ? (alcanceInicial(opcoes) ?? 'SO_ESTA') : 'TODAS');
   const [alcance, setAlcance] = useState<Alcance>(padrao);
-  /** O mes da propria linha esta travado: nenhum alcance sai daqui. */
   const travaDaLinha = travaDoAlcance(linha, competencia, travadas, 'SO_ESTA');
   const alvo = alcanceDaFaixa(faixaDaLinha(linha), linha.numero, alcance);
 
-  // Mesmo padrao de `painel-lancamento.tsx` (`PainelLancamento`, achado 1 da
-  // revisao de bc54df3): Esc e o Cancelar pedem fechar via `onOpenChange`
-  // direto, sem passar pelos handlers de baixo — so da pra barrar aqui.
-  // Ignorar o pedido enquanto `pendente` e o que evita perder a mensagem de
-  // recusa (FATURA_TRAVADA ou CONFLITO) se o servidor recusar a exclusao:
-  // fechar cedo demais faz a pessoa achar que excluiu quando nao excluiu.
   function aoMudarAberto(novoAberto: boolean) {
     if (!novoAberto && pendente) return;
     setAberto(novoAberto);
@@ -89,10 +64,6 @@ export function DialogoExclusao({ linha, competencia, travadas }: Props) {
     if (!novoAberto) setErro(null);
   }
 
-  // `AlertDialogAction` fecha sozinho ao ser clicado (por baixo, e um
-  // `Dialog.Close`) — `preventDefault` no clique cancela esse fechamento
-  // automatico, para o dialogo so sumir quando NOS decidirmos (sucesso), e
-  // continuar aberto mostrando o erro quando o servidor recusa.
   function excluir() {
     setErro(null);
     iniciar(async () => {
@@ -164,6 +135,7 @@ export function DialogoExclusao({ linha, competencia, travadas }: Props) {
             variant="destructive"
             disabled={pendente || travaDaLinha !== null}
             onClick={(evento) => {
+              // preventDefault: o AlertDialogAction fecha sozinho, e o dialogo so deve sumir no sucesso.
               evento.preventDefault();
               excluir();
             }}

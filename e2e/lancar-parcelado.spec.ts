@@ -1,12 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-// Pulado: `/despesas` exige login com Google (Auth.js v5 + allowlist), e este
-// ambiente não consegue completar o OAuth interativo. Para habilitar,
-// faça o login manualmente uma vez, salve a sessão com
-// `npx playwright codegen --save-storage=e2e/.auth/nardy.json <url>` (ou
-// `context.storageState({ path: ... })` depois de logar por `page`), aponte
-// `use.storageState` (aqui ou por projeto, em `playwright.config.ts`) para
-// esse arquivo e troque `test.skip` por `test` abaixo.
 test.skip(
   'lanca uma compra parcelada e ela aparece nos meses seguintes',
   async ({ page }) => {

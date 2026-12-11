@@ -7,17 +7,8 @@ import { prisma } from '../db';
 
 type ClienteBanco = Prisma.TransactionClient;
 
-/** Mesma definicao de resumo.ts: parcela cancelada ou de lancamento na lixeira nao soma. */
 const PARCELA_VISIVEL = { cancelada: false, lancamento: { deletadoEm: null } };
 
-/**
- * O `Somado` da coluna desta conta, nesta competencia — o mesmo numero que
- * `calcularResumo` poe em `somado[contaId]`.
- *
- * Existe porque o status da fatura e decidido no servidor, nunca pelo que a
- * tela manda: quem confere e quem grava tem que somar do mesmo lugar. Inclui
- * reembolso, porque o Somado e a fatura e o dinheiro saiu da conta.
- */
 async function somadoDaConta(
   db: ClienteBanco,
   contaId: string,
@@ -30,13 +21,6 @@ async function somadoDaConta(
   return soma._sum.valorCentavos ?? 0;
 }
 
-/**
- * ABERTA ou CONFERIDA, conforme o extrato bate com o somado.
- *
- * CONFERIDA existia no enum e nunca era escrita — o enum mentia sobre o que o
- * sistema fazia. Agora ela e automatica: a conferencia ja calculava se bate, so
- * nao guardava. TRAVADA nunca sai daqui, porque travar e gesto humano.
- */
 async function statusPeloExtrato(
   db: ClienteBanco,
   contaId: string,
@@ -48,7 +32,6 @@ async function statusPeloExtrato(
   return conferir(somado, valorRealCentavos).situacao === 'BATE' ? 'CONFERIDA' : 'ABERTA';
 }
 
-/** Registra quem fez o que com a fatura. Primeiro uso da tabela Auditoria. */
 async function auditar(
   db: ClienteBanco,
   faturaId: string,
@@ -63,13 +46,6 @@ async function auditar(
 
 const FORMATO_COMPETENCIA = /^(\d{4})-(\d{2})$/;
 
-// O brief original montava a data com `${competencia}-${dia}` sem checar se o dia existe
-// naquele mes: dia de fechamento/vencimento 31 numa competencia de fevereiro produzia
-// "2026-02-31", uma data que nao existe no calendario. `dataFechamento`/`dataVencimento`
-// sao String no schema, entao o Postgres aceita o valor sem reclamar — o problema so
-// aparece se algo tentar interpretar essa string como data de verdade. `diaClampeado`
-// (src/domain/data.ts) e a mesma regra que `competenciaDeCartao` usa para o fechamento,
-// extraida para nao existir em dois lugares com um deles sem teste.
 function diaNaCompetencia(competencia: string, dia: number): string {
   const casou = FORMATO_COMPETENCIA.exec(competencia);
   if (!casou) throw new Error(`Competencia invalida: ${competencia}`);
@@ -97,13 +73,9 @@ export async function registrarValorReal(
   if (conta.diaFechamento === null || conta.diaVencimento === null) {
     throw new Error(`Conta de cartao sem fechamento ou vencimento: ${conta.nome}`);
   }
-  // Extraidos para constantes porque o TypeScript descarta o narrowing de
-  // propriedade dentro da closure da transacao, abaixo.
   const { diaFechamento, diaVencimento } = conta;
 
-  // Fatura travada e somente-leitura: destravar e acao explicita e auditada em outro
-  // lugar. O upsert sozinho nao olha o status, entao o pre-check e obrigatorio aqui —
-  // criar/editar/excluir lancamento ja recusam do mesmo jeito (lancamento.ts).
+  // O upsert nao olha o status: sem este pre-check, o valor real de fatura travada seria sobrescrito.
   const existente = await prisma.fatura.findUnique({
     where: { contaId_competencia: { contaId, competencia } },
     select: { status: true },
@@ -112,10 +84,8 @@ export async function registrarValorReal(
     return { ok: false, motivo: 'FATURA_TRAVADA' };
   }
 
-  // O status acompanha o valor na mesma transacao. Corrigir o extrato para um
-  // numero que nao bate tem que DESfazer o CONFERIDA — senao a fatura fica
-  // marcada como conferida exibindo uma diferenca.
   await prisma.$transaction(async (tx) => {
+    // Numero que nao bate tem que desfazer o CONFERIDA, senao a fatura fica conferida exibindo diferenca.
     const status = await statusPeloExtrato(tx, contaId, competencia, valorCentavos);
     await tx.fatura.upsert({
       where: { contaId_competencia: { contaId, competencia } },
@@ -133,14 +103,6 @@ export async function registrarValorReal(
   return { ok: true };
 }
 
-/**
- * Fecha o mes: a fatura passa a somente-leitura e nenhuma gravacao de
- * lancamento alcanca mais aquelas competencias (lancamento.ts recusa).
- *
- * **Exige o extrato preenchido.** Travar significa "conferi contra o extrato e
- * fechei"; deixar travar sem conferir permitiria congelar um mes com erro
- * dentro, e ai destravar viraria rotina em vez de excecao.
- */
 export async function travarFatura(
   contaId: string,
   competencia: string,
@@ -172,14 +134,6 @@ export async function travarFatura(
   });
 }
 
-/**
- * Reabre o mes. O invariante 5 diz que destravar e **acao explicita e
- * auditada** — a explicitude e o dialogo de confirmacao na tela, a auditoria e
- * a linha gravada aqui.
- *
- * O status nao volta para ABERTA por decreto: volta para o que o extrato diz
- * hoje. Um mes que batia continua CONFERIDA depois de reaberto.
- */
 export async function destravarFatura(
   contaId: string,
   competencia: string,
@@ -207,15 +161,6 @@ export async function destravarFatura(
   });
 }
 
-/**
- * O valor do extrato e o `status` numa consulta so. A faixa de conferencia
- * precisa dos dois — o numero para preencher o campo, o status para saber se
- * a fatura travada desabilita esse campo — e duas funcoes lado a lado
- * custariam duas leituras da mesma linha.
- *
- * `null` quando nao existe linha de fatura na competencia: ninguem conferiu
- * ainda. Quem le trata essa ausencia como fatura `ABERTA`.
- */
 export async function carregarFatura(
   contaId: string,
   competencia: string,
@@ -226,14 +171,6 @@ export async function carregarFatura(
   });
 }
 
-/**
- * As faturas travadas, de todas as contas, a `raio` meses do mes da tela.
- *
- * E o que o painel precisa para desabilitar os meses travados do seletor de
- * Fatura e o alcance que esbarraria numa trava. Poucas linhas por ano. Quem
- * decide de verdade continua sendo a barreira do repositorio: uma travada fora
- * da janela aparece como recusa ao salvar.
- */
 export async function carregarTravadasAoRedor(
   competencia: string,
   raio: number = RAIO_DA_FATURA,
@@ -241,7 +178,6 @@ export async function carregarTravadasAoRedor(
   return prisma.fatura.findMany({
     where: {
       status: 'TRAVADA',
-      // AAAA-MM compara como texto na mesma ordem do calendario.
       competencia: {
         gte: avancarCompetencia(competencia, -raio),
         lte: avancarCompetencia(competencia, raio),

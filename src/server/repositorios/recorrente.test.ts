@@ -9,13 +9,11 @@ import {
   type DadosDaRecorrente,
 } from './recorrente';
 
-// Grava e apaga no banco apontado por DATABASE_URL, como lancamento.test.ts.
-// Mesmo opt-in e mesma guarda: so roda via `npm run test:banco`, contra a
-// branch de teste, e recusa banco que ja tenha lancamento.
+// Apaga dado do banco apontado: so roda pelo npm run test:banco, nunca com TESTE_DESTRUTIVO=1 a mao.
 const podeDestruir = process.env.TESTE_DESTRUTIVO === '1';
 
 describe.skipIf(!podeDestruir)('recorrentes', () => {
-  // 2099: competencias onde nunca havera dado real.
+  // 2099: competencia onde nunca havera dado real.
   const MES = '2099-03';
   let categoriaId: string;
   let membroId: string;
@@ -62,14 +60,14 @@ describe.skipIf(!podeDestruir)('recorrentes', () => {
     valorCentavos: 4990,
     escopo: 'PESSOAL',
     membroId,
-    contaId: 'conta-c6', // fecha dia 4, pelo seed
+    contaId: 'conta-c6',
     categoriaId,
     diaDoMes: 15,
     competenciaInicio: '2099-01',
     ...extras,
   });
 
-  it('lanca a pendente com a data que reproduz a competencia', async () => {
+  it('lanca a pendente com a data que reproduz a competencia (dia 15 em cartao que fecha dia 4 cai na fatura de marco)', async () => {
     const { id } = await criarRecorrente(dados());
 
     const resultado = await lancarRecorrentes(MES);
@@ -79,7 +77,6 @@ describe.skipIf(!podeDestruir)('recorrentes', () => {
       where: { recorrenteId: id },
       include: { parcelas: true },
     });
-    // Dia 15 num cartao que fecha dia 4: a cobranca de 15/02 esta na fatura de marco.
     expect(gerado.dataCompra).toBe('2099-02-15');
     expect(gerado.dataCompra).toBe(
       dataDaRecorrente(MES, 15, { tipo: 'CARTAO', diaFechamento: 4 }),
@@ -99,8 +96,6 @@ describe.skipIf(!podeDestruir)('recorrentes', () => {
   });
 
   it('segura dois cliques simultaneos pelo indice unico', async () => {
-    // As duas triagens veem a recorrente como pendente; quem impede a
-    // duplicata e o indice em (recorrenteId, competenciaRecorrente).
     await criarRecorrente(dados());
 
     const [a, b] = await Promise.all([lancarRecorrentes(MES), lancarRecorrentes(MES)]);
@@ -118,13 +113,10 @@ describe.skipIf(!podeDestruir)('recorrentes', () => {
 
     expect(await carregarRecorrentesPendentes(MES)).toEqual([]);
     expect(await lancarRecorrentes(MES)).toEqual({ lancadas: 0, puladas: 0 });
-    // O mes seguinte continua oferecendo normalmente.
     expect(await carregarRecorrentesPendentes('2099-04')).toHaveLength(1);
   });
 
   it('editar o lancamento gerado nao o muda de mes', async () => {
-    // A armadilha que a data conferida existe para fechar: editar recalcula a
-    // competencia a partir da data, sem competencia manual.
     const { id } = await criarRecorrente(dados());
     await lancarRecorrentes(MES);
     const gerado = await prisma.lancamento.findFirstOrThrow({ where: { recorrenteId: id } });

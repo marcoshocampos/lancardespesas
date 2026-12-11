@@ -167,8 +167,6 @@ describe('calcularResumo, casos de borda', () => {
 });
 
 describe('calcularResumo, reembolso de terceiro', () => {
-  // A regra: entra na fatura, porque o dinheiro saiu da conta; sai do gasto
-  // do casal, porque nao e gasto deles. Ver regras-de-negocio.md, secao 6.
   const pessoalDeNick = { contaId: C6, escopo: 'PESSOAL' as const, membroId: NICK };
 
   it('tira o reembolso do gasto da pessoa e poe no a receber dela', () => {
@@ -273,8 +271,6 @@ describe('calcularResumo, reembolso de terceiro', () => {
 });
 
 describe('calcularResumo, total com o a receber', () => {
-  // O que cada pessoa paga no mes: o que cabe a ela mais o que ela vai receber
-  // de terceiros. Ver a spec 2026-12-09-total-secoes-e-terceiro-design.md, 3.1.
   const pessoalDeNick = { contaId: C6, escopo: 'PESSOAL' as const, membroId: NICK };
 
   it('soma o a receber ao que cabe a pessoa, conta por conta', () => {

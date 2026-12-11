@@ -7,16 +7,6 @@ import { competenciaAtual } from '@/app/competencia-atual';
 import { evolucaoMensal, projecao, rankingDeCategorias } from '@/domain/graficos';
 import { carregarParcelasParaGraficos } from '@/server/repositorios/graficos';
 
-/**
- * Os gráficos. **Uma consulta só** alimenta os três: as parcelas de todas as
- * competências chegam cruas e a agregação acontece em `domain/graficos.ts`,
- * que é função pura e tem teste.
- *
- * Os três falam de **gasto do casal**, e não do que passou no cartão —
- * reembolso de terceiro fica de fora, pela mesma regra do Resumo. Isso está
- * escrito na explicação de cada um, porque um total que não bate com a fatura
- * precisa dizer por quê.
- */
 export default async function GraficosPage({
   searchParams,
 }: {

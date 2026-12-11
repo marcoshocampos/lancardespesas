@@ -11,10 +11,6 @@ import { formatarBRL } from '@/domain/money';
 import { acaoRestaurarLancamento } from '@/server/actions/lancamento';
 import type { ItemDaLixeira } from '@/server/repositorios/lixeira';
 
-/**
- * Em que meses as parcelas caem — a pergunta que a lista precisa responder e
- * que nenhuma outra tela precisa, porque todas as outras já são de um mês só.
- */
 function faixaDeMeses(item: ItemDaLixeira): string | null {
   if (!item.primeiraCompetencia || !item.ultimaCompetencia) return null;
   const primeiro = formatarCompetencia(item.primeiraCompetencia);
@@ -22,7 +18,6 @@ function faixaDeMeses(item: ItemDaLixeira): string | null {
   return `${primeiro} a ${formatarCompetencia(item.ultimaCompetencia)}`;
 }
 
-/** Data e hora curtas, no fuso de casa — a lixeira é sobre "o que eu acabei de fazer". */
 function quando(data: Date): string {
   return new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
