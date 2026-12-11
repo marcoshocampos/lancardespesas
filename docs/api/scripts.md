@@ -6,7 +6,7 @@ importador), por isso o porquê deles está aqui e não em comentário.
 
 ## testar-banco.mjs
 
-O runner de `npm run test:banco`. Roda a suíte inteira, com os 12 testes de banco ligados,
+O runner de `npm run test:banco`. Roda a suíte inteira, com os testes de banco ligados,
 contra a branch de teste do Neon. Uso: `npm run test:banco`; o que vem depois de `--` vai para
 o Vitest (`npm run test:banco -- -t "nome do caso"`).
 
@@ -17,13 +17,14 @@ runner existe para que apontar a suíte destrutiva para produção deixe de ser 
 porquê completo está em
 [`decisoes.md`](../decisoes.md#a-suíte-de-banco-lê-database_url_teste-nunca-a-database_url).
 
-**Recusa** (sai com código 1 e mensagem, sem tocar no banco):
+**Recusa** (sai com código 1 e mensagem):
 
 - `DATABASE_URL_TESTE` ausente do `.env`. Não cai num padrão.
 - `DATABASE_URL_TESTE` e `DATABASE_URL` com o mesmo endpoint do Neon, que é o primeiro rótulo do
   host e o que distingue uma branch da outra.
-- A migration não aplicar no banco de teste: a suíte nem começa.
 - O `vitest.mjs` não estar em `node_modules`: pede `npm install`.
+- A migration não aplicar no banco de teste: a suíte nem começa. Esta recusa vem depois do
+  `migrate deploy`, que já rodou contra o banco de teste (nunca o de produção).
 
 **Regra.**
 
@@ -172,7 +173,8 @@ bloco.
 - o grupo de um bloco não é nem `C6` nem `OUTROS`;
 - um bloco não tem coluna `Descricao` ou `Valor` reconhecida;
 - o nome de um bloco não está no mapa de donos do seu grupo. A mensagem diz o texto que
-  apareceu, quantas linhas e que soma estão em risco de não ser importadas, e para `OUTROS`
+  apareceu, quantas linhas e que soma estão em risco de não ser importadas (linha malformada também conta como em risco),
+  e para `OUTROS`
   manda completar `DONO_DO_SUBBLOCO_OUTROS`;
 - não acha a linha de colunas (`Descricao`), a linha de blocos acima dela, ou o CSV é vazio;
 - uma célula de parcela não casa com `N/M`.

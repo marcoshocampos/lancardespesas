@@ -186,7 +186,6 @@ describe('interpretarPlanilha (formato colunar)', () => {
   });
 
   it('aborta com o mapa de producao quando o cabecalho nao esta nele', () => {
-    // Sem terceiro argumento: usa o mapa de producao, a unica defesa contra descartar lancamento.
     const csv = [
       linha('', 'OUTROS'),
       linha(''),

@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-// Pulado: exige login com Google. Como habilitar em docs/api/scripts.md#e2elancar-parceladospects
 test.skip(
   'lanca uma compra parcelada e ela aparece nos meses seguintes',
   async ({ page }) => {
