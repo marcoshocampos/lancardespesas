@@ -465,8 +465,8 @@ As parcelas do mês no formato que [`calcularResumo`](dominio.md#totaists) conso
   lançamento: um parcelado de conjunto rateia 101,01 por mês, não o total da compra.
 - **Por quê:** o rateio vem ordenado com quem absorve a sobra na frente
   (`absorveSobra desc`), porque `ratear` joga o resto de centavos no primeiro peso; o desempate
-  por `criadoEm` só entra se, por engano, mais de um membro tiver `absorveSobra`, e sem ele a
-  ordem volta a depender do Postgres. O status é por **lançamento**, e não por parcela: um
+  por `criadoEm` só entra se nenhum membro, ou mais de um, tiver `absorveSobra` (por engano ou
+  num banco recém-criado), e sem ele a ordem volta a depender do Postgres. O status é por **lançamento**, e não por parcela: um
   reembolso parcelado é reembolso em todas as parcelas dele. Ver
   [o rateio é calculado sobre o valor da parcela](../decisoes.md#o-rateio-é-calculado-sobre-o-valor-da-parcela)
   e [a sobra de centavos](../decisoes.md#a-sobra-de-centavos-vai-sempre-para-o-mesmo-membro).
@@ -746,8 +746,7 @@ Muda `nome` e `cor`.
 
 Marca um membro como o que absorve a sobra e desmarca os outros.
 
-- **Regra:** exatamente um membro tem `absorveSobra: true`. Até aqui era invariante de dado
-  conferida à mão; marcar um passa a desmarcar os outros.
+- **Regra:** exatamente um membro tem `absorveSobra: true`. Marcar um desmarca os outros.
 - **Por quê:** a transação não é opcional. Sem ela, uma falha entre as duas gravações deixa zero
   ou dois membros absorvendo a sobra, e o rateio volta a depender do desempate por `criadoEm` em
   [`carregarParcelasDaCompetencia`](#carregarparcelasdacompetenciacompetencia-promiseparcelaresumo):

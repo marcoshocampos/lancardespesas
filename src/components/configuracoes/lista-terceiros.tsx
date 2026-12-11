@@ -227,6 +227,7 @@ export function ListaTerceiros({ terceiros }: { terceiros: Terceiro[] }) {
     document.getElementById(idBotaoEditarTerceiro(alvo))?.focus();
   }, [editandoId]);
 
+  // Depende da lista, e nao do clique: o botao so existe no bloco novo depois da resposta.
   useEffect(() => {
     const alvo = ultimoArquivamentoRef.current;
     if (alvo === null) return;

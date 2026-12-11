@@ -16,8 +16,8 @@ Tudo exige sessão, menos o que o próprio login precisa e os arquivos estático
 - **Por quê:** sem a regra da extensão, o middleware respondia arquivo estático com
   redirecionamento para o login. `/robots.txt` devolvia 307 para `/entrar` em produção, e um
   buscador leria a tela de login no lugar do arquivo. O mesmo valeria para `manifest.json`,
-  `sitemap.xml` e qualquer imagem pública. `favicon.ico` saiu da lista nominal porque a regra
-  já o cobre, e manter exceção por nome sugeria que arquivo estático precisa dela.
+  `sitemap.xml` e qualquer imagem pública. A regra da extensão já cobre `favicon.ico`, então
+  nenhum arquivo estático precisa de exceção por nome.
 - **Cuidado:** nenhuma rota deste sistema tem ponto no caminho. **Se um dia existir uma, ela
   nasce sem login**, e o sintoma é uma página privada abrindo para qualquer um.
 
@@ -31,7 +31,7 @@ A única fronteira de fuso horário do sistema: as duas funções que dizem que 
 hoje. Fica fora de `src/domain/` de propósito, porque é a única peça que toca o relógio, e por
 isso não é função pura nem tem teste automatizado.
 
-### dataDeHoje(): DataISO
+### `dataDeHoje(): DataISO`
 
 - **Regra:** a data de hoje no fuso `America/Sao_Paulo`, no formato `AAAA-MM-DD` de `DataISO`.
   O formato sai de `Intl.DateTimeFormat('sv-SE', { timeZone })`, que já formata a data
@@ -40,7 +40,7 @@ isso não é função pura nem tem teste automatizado.
   o dia, e o mês, entre 21h e meia-noite no horário de Brasília. Nenhum outro lugar deve
   chamar `new Date()` para descobrir o dia corrente.
 
-### competenciaAtual(): Competencia
+### `competenciaAtual(): Competencia`
 
 A competência de `dataDeHoje()`, no mesmo fuso. É o valor padrão do `?competencia=` em todas
 as telas de mês.
@@ -51,15 +51,9 @@ O layout raiz: o `metadata`, a fonte (Geist), o `Toaster` e o atributo `data-tem
 O `Toaster` é só para ação sem resultado visível na tela, por isso curto (3 segundos) e
 discreto, no canto inferior direito.
 
-O tema forçado vem de **cookie**, lido aqui no servidor, e não de `localStorage`: o servidor
-consegue ler cookie e já entrega `data-tema` no HTML. A alternativa, aplicar o atributo por
-script antes da primeira pintura, foi construída e descartada, porque o `<html>` ganhava um
-atributo que o HTML do servidor não tinha e o React reclamava de hidratação a cada
-carregamento; `suppressHydrationWarning` não suprime esse caso no Next 16. O custo é que ler
-cookie torna o layout raiz dinâmico e `/entrar` deixa de ser pré-renderizado, o que não pesa
-num sistema em que todo o resto já depende de sessão. A decisão inteira está em
-[`decisoes.md`](../decisoes.md#o-tema-escuro-guarda-a-escolha-num-cookie-não-no-localstorage)
-e a armadilha, em [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam) (22).
+O tema forçado vem de **cookie**, lido aqui no servidor, que já entrega `data-tema` no HTML.
+Ver [a decisão](../decisoes.md#o-tema-escuro-guarda-a-escolha-num-cookie-não-no-localstorage)
+e a armadilha 22 de [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam).
 
 O nome do cookie e o tipo vêm de `casco/tema-compartilhado.ts`
 ([`componentes.md`](componentes.md#cascotema-compartilhadots)), sem `'use client'`, para o
@@ -217,8 +211,8 @@ categoria usa só as parcelas do mês; a evolução usa todas; a projeção usa 
 depois do mês.
 
 Os três falam de **gasto do casal**, e não do que passou no cartão: reembolso de terceiro fica
-de fora, pela mesma regra do Resumo. Isso está escrito na explicação de cada gráfico (a
-`Moldura`), porque um total que não bate com a fatura precisa dizer por quê. As peças estão em
+de fora, pela mesma regra do Resumo. Isso está escrito na explicação do gráfico por categoria
+(a `Moldura`), porque um total que não bate com a fatura precisa dizer por quê. As peças estão em
 [`componentes.md`](componentes.md#graficospecastsx), e a decisão dos três gráficos em
 [`decisoes.md`](../decisoes.md#os-gráficos-três-e-por-que-não-os-quatro-da-spec).
 
@@ -243,8 +237,10 @@ igual a `competenciaAtual()`. O desenho está em
 ## (app)/configuracoes/page.tsx
 
 O cadastro, em `/configuracoes`: categorias, terceiros, contas e pessoas, nas quatro listas de
-[`componentes.md`](componentes.md#configuracoescampos-nome-e-cortsx) (`ListaCategorias`,
-`ListaTerceiros`, `ListaContas` e `ListaMembros`). Recorrentes saiu daqui para destino próprio.
+[`componentes.md`](componentes.md#configuracoeslista-categoriastsx) (`ListaCategorias`,
+[`ListaTerceiros`](componentes.md#configuracoeslista-terceirostsx),
+[`ListaContas`](componentes.md#configuracoeslista-contastsx) e
+[`ListaMembros`](componentes.md#configuracoeslista-membrostsx)). Recorrentes saiu daqui para destino próprio.
 
 - **Sem `searchParams`:** configuração não pertence a um mês. A barra lateral carrega
   `?competencia=` ao trocar de tela, e a página ignora o parâmetro, como explica a seção

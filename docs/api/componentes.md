@@ -100,8 +100,7 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
 ## despesas/painel-lancamento.tsx
 
 Componente de cliente. O painel lateral que cria **e** edita lançamento, abrindo pela direita
-sobre a grade, que continua visível. Funde os dois formulários que existiam, um para criar e
-outro para editar. O desenho está em
+sobre a grade, que continua visível. Serve aos dois modos, criar e editar. O desenho está em
 [a Fatura começa no mês da tela](../decisoes.md#a-fatura-começa-no-mês-da-tela-e-não-pela-data)
 e
 [dividir o lançamento](../decisoes.md#dividir-o-lançamento-e-não-guardar-atributo-por-parcela).
@@ -180,8 +179,8 @@ recusa apareceu, e o caso de controle com `onSubmit` e `preventDefault` preservo
 o fim da amostragem (t=2001ms). Ou seja, com `action` a pessoa perde o que digitou exatamente em
 `CONFLITO` e `FATURA_TRAVADA`, as recusas em que a tela manda tentar de novo, e perde tudo no
 modo criar. Não "simplifique" de volta para `action={}`. É a armadilha 10 de
-[`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam), com a mesma forma de
-`lista-categorias.tsx`. A validação do navegador não muda: `required`, `min` e `max` barram o
+[`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam), que resume a regra, com a
+mesma forma de `lista-categorias.tsx`. Este é o registro completo da medição. A validação do navegador não muda: `required`, `min` e `max` barram o
 envio antes de o handler existir. Em recusa, o formulário nunca reseta: só a mensagem muda.
 
 **O `FormData` sai do formulário na hora, sincronamente.** `evento.currentTarget` é nulo depois
@@ -377,7 +376,7 @@ e [a regra](../regras-de-negocio.md#15-seções-da-grade-e-terceiro-na-linha).
 
 Cookie, e não `localStorage` como a marca de conferido: o servidor lê o cookie, e a página já
 chega com a seção fechada. Com `localStorage` a seção apareceria aberta e fecharia meio segundo
-depois, a cada carregamento (armadilha 27 de
+depois, a cada carregamento (armadilha 22 de
 [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam)).
 
 O arquivo **não** tem `'use client'`: a página, que é componente de servidor, lê o mesmo nome
@@ -476,10 +475,8 @@ o estado da maior parte do mês. O desenho está em
 [recorrente vira lançamento por clique](../decisoes.md#recorrente-vira-lançamento-por-clique-não-por-abrir-o-mês)
 e em [nada nasce sozinho](../regras-de-negocio.md#nada-nasce-sozinho).
 
-**Nada nasce sozinho.** A regra original previa gerar "na primeira vez que alguém abre o mês",
-e isso foi trocado por este clique de propósito: para o framework, renderizar a página não é o
-mesmo que alguém abri-la, porque ele renderiza de novo após cada gravação e pode renderizar
-adiantado. Gerar na renderização seria lançar despesa sem ninguém pedir.
+**Nada nasce sozinho:** quem lança é este clique, e nunca a renderização da página. O porquê
+está em [nada nasce sozinho](../regras-de-negocio.md#nada-nasce-sozinho).
 
 O clique manda **só a competência** para `acaoLancarRecorrentes`
 ([`servidor.md`](servidor.md#actionsrecorrentets)). Quais recorrentes entram é decidido no
@@ -546,10 +543,9 @@ e chega como `children`, o único jeito de um componente de servidor viver dentr
   Despesas cair no mês corrente, e não no que a pessoa olhava.
 - **Destino atual** é o caminho igual à rota ou começando por `rota/`, para cobrir sub-rotas.
 - **Abaixo de 1180px** a barra tem `w-16` e fica só com ícones: o rótulo vira `sr-only`.
-- **`sticky top-0 h-dvh`** mantém a barra na altura da tela, com o tema e o sair à vista; sem
-  isso ela crescia com a página, e o rodapé só aparecia no fim de um mês comprido. O `self-start`
-  impede o flex do layout de esticar a barra, o que anularia o `sticky`. Numa janela baixa
-  quem rola é a lista de destinos (`min-h-0 overflow-y-auto`), e o rodapé continua à vista.
+- **`sticky top-0 h-dvh` com `self-start`** mantém a barra na altura da tela, com o tema e o
+  sair à vista; sem o `self-start` o flex do layout a estica e o `sticky` não tem onde grudar.
+  Ver a armadilha 28 de [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam).
 - **O botão de tema fica numa faixa acima da identidade**: um é controle, o outro é informação
   mais o sair, e na mesma linha "trocar tema" ficava ao lado de "encerrar sessão".
 
@@ -813,15 +809,11 @@ de tipo, e não uma tela que mente. `CONFERIDA` é escrita de verdade, por `regi
 quando o extrato bate, e desfeita quando o valor é corrigido para um que não bate
 ([`CONFERIDA` é automática](../decisoes.md#conferida-é-automática-e-desfeita-quando-o-valor-muda)).
 
-- **`onSubmit` com `preventDefault`, nunca `action={enviar}`.** Este é o registro da escolha.
-  Com `action`, o React 19 reseta os campos não controlados assim que a transição do envio
-  termina, e aqui isso apagaria o valor do extrato recém-digitado exatamente quando o servidor
-  recusa por `FATURA_TRAVADA`, a recusa que esta faixa existe para mostrar. A medição (o campo
-  voltou ao valor gravado em t=806ms, no mesmo instante da mensagem de recusa, enquanto o
-  controle com `onSubmit` preservou o digitado até t=2001ms) está na armadilha 10 de
-  [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam). É a mesma forma do
-  [`painel-lancamento.tsx`](#despesaspainel-lancamentotsx) e das listas de Configurações. A
-  validação do navegador não muda com isso. Não "simplifique" de volta para `action={}`.
+- **`onSubmit` com `preventDefault`, nunca `action={enviar}`.** Com `action`, o valor do
+  extrato recém-digitado seria apagado exatamente quando o servidor recusa por
+  `FATURA_TRAVADA`, a recusa que esta faixa existe para mostrar. A medição está em
+  [`painel-lancamento.tsx`](#despesaspainel-lancamentotsx), e é a mesma forma das listas de
+  Configurações. Não "simplifique" de volta para `action={}`.
 - **O `key` do `CampoValor`** é `valorReal ?? 'vazio'`. O `useState` do campo lê o valor inicial
   só na montagem, e sem a troca de chave ele ficaria preso no valor antigo depois de salvar.
   Não conflita com o `onSubmit`: quem remonta o campo é a troca de `key`, não o reset do React.

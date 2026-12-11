@@ -447,6 +447,19 @@ as redescubra achando que são tarefa:
 3. **`ratear` produz `-0`** quando uma cota trunca para zero num valor negativo. **Nunca
    chega na tela:** `formatarBRL(-0)` imprime `R$ 0,00`, sem sinal — conferido
 
+Três achados da limpeza de comentários, **todos em código**, que a branch `docs-api` não tocou
+por só poder mexer em comentário:
+
+- **O texto de `lista-contas.tsx`** (perto da linha 416) diz "Desative só conta sem lançamento
+  nenhum…", e isso ficou velho depois da [armadilha 12](arquitetura.md#armadilhas-que-já-morderam):
+  conta desativada continua como coluna do Resumo nos meses em que teve movimento, e o mês abre
+- **A mensagem de `prisma/seed.ts`** (linha 25) manda "Preencha .env.local", e o segredo mora em
+  `.env` ([decisoes.md](decisoes.md))
+- **`registrarValorReal`, em `src/server/repositorios/fatura.ts`**, confere a trava `TRAVADA`
+  antes do `upsert`, e fora da transação dele. Se a outra pessoa travar a fatura nessa janela
+  (milissegundos), o `upsert` sobrescreve o `status` sem linha de auditoria, contra a invariante
+  5. Código anterior a esta branch
+
 As que saíram desta lista por terem sido resolvidas:
 
 - *O middleware não excluía `public/`* — asset estático era interceptado e `/robots.txt`

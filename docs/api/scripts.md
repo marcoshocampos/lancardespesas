@@ -1,8 +1,8 @@
 # Scripts e configuração
 
 Os scripts de `scripts/`, o seed do banco e os arquivos de configuração da raiz. Nenhum deles
-é código da aplicação: rodam à mão, e dois mexem em banco (o runner dos testes de banco e o
-importador), por isso o porquê deles está aqui e não em comentário.
+é código da aplicação: rodam à mão, e quatro mexem em banco (o runner dos testes de banco, o
+importador, os dados fictícios e o seed), por isso o porquê deles está aqui e não em comentário.
 
 ## testar-banco.mjs
 
@@ -137,70 +137,66 @@ se ainda não existir. É decisão do casal: não inventar classificação, mas 
 falta reclassificar. O nome da categoria é comparado sem acento, porque o seed usa `Veículo` e
 a planilha varia.
 
-### Funções exportadas
-
 Tipos: `LinhaPlanilha`, `ItemPlanilha`, `PlanilhaInterpretada`, `ResultadoImportacao`.
 
-### interpretarLinha(colunas) → LinhaPlanilha | null
+### `interpretarLinha(colunas): LinhaPlanilha | null`
 
 Interpreta as quatro células (`Descricao`, `Valor`, `Parcela`, `Categoria`) de um bloco numa
 linha.
 
-**Regra.** Devolve `null` para linha que não é lançamento: descrição ou valor em branco, ou
-rótulo de total.
+- **Regra:** Devolve `null` para linha que não é lançamento: descrição ou valor em branco, ou
+  rótulo de total.
 
-**Lança** `Parcela invalida: ...` quando a célula de parcela não é `N/M`. O valor passa por
-[`reaisParaCentavos`](dominio.md#moneyts).
+- **Lança:** `Parcela invalida: ...` quando a célula de parcela não é `N/M`. O valor passa por
+  [`reaisParaCentavos`](dominio.md#moneyts).
 
-### dividirLinhaCsv(linha) → string[]
+### `dividirLinhaCsv(linha): string[]`
 
 Divide uma linha de CSV em colunas, respeitando campo entre aspas com vírgula e aspas duplas
 escapadas (`""`). Existe porque o valor vem como `"R$10,00"`, com vírgula dentro.
 
-### interpretarPlanilha(conteudoCsv, donoDoSubBlocoOutros?) → PlanilhaInterpretada
+### `interpretarPlanilha(conteudoCsv, donoDoSubBlocoOutros?): PlanilhaInterpretada`
 
 Lê o conteúdo inteiro do CSV colunar e devolve os itens prontos para virar lançamento, mais o
 valor da linha `FATURA:` (`null` se não houver) para conferência.
 
-**Regra.** Função pura: nenhum I/O, nenhum banco, e por isso testável sem `TESTE_DESTRUTIVO`.
-O segundo argumento troca o mapa de donos de `OUTROS` (os testes passam o deles). Item de `C6`
-com dono `Conjunto` sai com escopo `CONJUNTO` e sem dono; os demais, `PESSOAL` com o dono do
-bloco.
+- **Regra:** Função pura: nenhum I/O, nenhum banco, e por isso testável sem `TESTE_DESTRUTIVO`.
+  O segundo argumento troca o mapa de donos de `OUTROS` (os testes passam o deles). Item de `C6`
+  com dono `Conjunto` sai com escopo `CONJUNTO` e sem dono; os demais, `PESSOAL` com o dono do
+  bloco.
 
-**Lança** erro alto, e nunca descarta em silêncio, quando:
+- **Lança:** erro alto, e nunca descarta em silêncio, quando:
+  - um bloco não tem grupo (`C6`/`OUTROS`) reconhecível à esquerda;
+  - o grupo de um bloco não é nem `C6` nem `OUTROS`;
+  - um bloco não tem coluna `Descricao` ou `Valor` reconhecida;
+  - o nome de um bloco não está no mapa de donos do seu grupo. A mensagem diz o texto que
+    apareceu, quantas linhas e que soma estão em risco de não ser importadas (linha malformada também conta como em risco),
+    e para `OUTROS`
+    manda completar `DONO_DO_SUBBLOCO_OUTROS`;
+  - não acha a linha de colunas (`Descricao`), a linha de blocos acima dela, ou o CSV é vazio;
+  - uma célula de parcela não casa com `N/M`.
 
-- um bloco não tem grupo (`C6`/`OUTROS`) reconhecível à esquerda;
-- o grupo de um bloco não é nem `C6` nem `OUTROS`;
-- um bloco não tem coluna `Descricao` ou `Valor` reconhecida;
-- o nome de um bloco não está no mapa de donos do seu grupo. A mensagem diz o texto que
-  apareceu, quantas linhas e que soma estão em risco de não ser importadas (linha malformada também conta como em risco),
-  e para `OUTROS`
-  manda completar `DONO_DO_SUBBLOCO_OUTROS`;
-- não acha a linha de colunas (`Descricao`), a linha de blocos acima dela, ou o CSV é vazio;
-- uma célula de parcela não casa com `N/M`.
-
-### importar(caminhoCsv, competencia, contaCartaoId, contaExternaId, donoDoSubBlocoOutros?) → ResultadoImportacao
+### `importar(caminhoCsv, competencia, contaCartaoId, contaExternaId, donoDoSubBlocoOutros?): ResultadoImportacao`
 
 Lê o CSV, cria um lançamento por item (`Nardy`, `Nick` e `Conjunto` na conta de cartão,
 `Outros` na conta externa) e confere a soma do cartão contra a linha `FATURA:` do próprio CSV.
 
-**Regra.**
+- **Regra:**
+  - A competência da parcela 1 é `avancarCompetencia(competencia, -(parcelaAtual - 1))`
+    ([`competencia.ts`](dominio.md#competenciats)). Uma linha `6/12` na aba de agosto tem a
+    parcela 1 em março, e as parcelas 7 a 12 caem nos meses seguintes a agosto. É assim que o
+    sistema já nasce sabendo o que está comprometido no futuro, sem redigitação.
+  - O valor lido é o da parcela (`origemValor: 'POR_PARCELA'`), e a data da compra é o dia 1 da
+    competência da parcela 1.
+  - O total da conta externa só é impresso, para conferência manual contra o bloco `Outros`. A
+    fatura nunca inclui despesa fora do cartão, então ele não entra na conferência.
+  - `Sem categoria` é criada sob demanda, na primeira vez que um item precisa dela. Qualquer
+    outra categoria ausente é erro fatal: só `Sem categoria` é destino que o importador tem
+    autoridade para inventar.
 
-- A competência da parcela 1 é `avancarCompetencia(competencia, -(parcelaAtual - 1))`
-  ([`competencia.ts`](dominio.md#competenciats)). Uma linha `6/12` na aba de agosto tem a
-  parcela 1 em março, e as parcelas 7 a 12 caem nos meses seguintes a agosto. É assim que o
-  sistema já nasce sabendo o que está comprometido no futuro, sem redigitação.
-- O valor lido é o da parcela (`origemValor: 'POR_PARCELA'`), e a data da compra é o dia 1 da
-  competência da parcela 1.
-- O total da conta externa só é impresso, para conferência manual contra o bloco `Outros`. A
-  fatura nunca inclui despesa fora do cartão, então ele não entra na conferência.
-- `Sem categoria` é criada sob demanda, na primeira vez que um item precisa dela. Qualquer
-  outra categoria ausente é erro fatal: só `Sem categoria` é destino que o importador tem
-  autoridade para inventar.
-
-**Lança** `Membro nao encontrado`, `Categoria nao encontrada`, `Lancamento recusado (motivo)`
-quando o repositório devolve `{ ok: false }`, `Nao encontrei uma linha FATURA` e
-`Divergencia no cartao` (com os dois valores) quando a soma do cartão não bate.
+- **Lança:** `Membro nao encontrado`, `Categoria nao encontrada`, `Lancamento recusado (motivo)`
+  quando o repositório devolve `{ ok: false }`, `Nao encontrei uma linha FATURA` e
+  `Divergencia no cartao` (com os dois valores) quando a soma do cartão não bate.
 
 **Sem transação.** O repositório não aceita um cliente de transação, e mudar isso não vale a
 pena por um script de uso único. Em qualquer falha (lançamento recusado, categoria ou membro
@@ -223,16 +219,16 @@ npx tsx scripts/dados-ficticios.ts criar
 npx tsx scripts/dados-ficticios.ts limpar
 ```
 
-**Regra.** `criar` grava pelo repositório real, então parcelas e rateio saem do mesmo caminho
-que a aplicação usa. Os ids vão para `scripts/.dados-ficticios-ids.json`, e `limpar` apaga
-exatamente esses ids e nada mais.
+- **Regra:** `criar` grava pelo repositório real, então parcelas e rateio saem do mesmo caminho
+  que a aplicação usa. Os ids vão para `scripts/.dados-ficticios-ids.json`, e `limpar` apaga
+  exatamente esses ids e nada mais.
 
-- `criar` recusa se o arquivo de ids já existe ("rode `limpar` antes") e exige ao menos dois
-  membros no banco, isto é, o seed já rodou. O primeiro membro por `criadoEm` é o "A"; o
-  segundo, o "B".
-- Lançamento recusado pelo repositório é impresso e pulado, sem abortar.
-- `limpar` sem o arquivo de ids **não apaga nada**: sem a lista, o script não sabe o que é
-  fictício e o que é do casal.
+  - `criar` recusa se o arquivo de ids já existe ("rode `limpar` antes") e exige ao menos dois
+    membros no banco, isto é, o seed já rodou. O primeiro membro por `criadoEm` é o "A"; o
+    segundo, o "B".
+  - Lançamento recusado pelo repositório é impresso e pulado, sem abortar.
+  - `limpar` sem o arquivo de ids **não apaga nada**: sem a lista, o script não sabe o que é
+    fictício e o que é do casal.
 
 **O que as sementes cobrem.** Compras à vista; parceladas, para ver o rótulo `x/y` e a projeção
 nos meses seguintes; uma conjunta parcelada, em que o rateio tem de dividir o valor **da
@@ -254,19 +250,18 @@ terceiros.
 Cadastra o mínimo para o sistema abrir: os membros, as duas contas e as categorias. Rodar de
 novo é seguro: tudo é `upsert` com `update: {}`, e nada existente é sobrescrito.
 
-**Regra.**
-
-- Os membros vêm de `EMAILS_AUTORIZADOS`, separados por vírgula, em minúsculas. Lista vazia
-  lança `EMAILS_AUTORIZADOS vazio`. O nome sai da parte local do e-mail, com a inicial em
-  maiúscula, e a cor vem de `CORES_MEMBRO` na ordem da lista.
-- O primeiro e-mail da lista absorve a sobra de centavos do rateio (`absorveSobra`). É uma
-  escolha determinística para o primeiro seed; o porquê está em
-  [`decisoes.md`](../decisoes.md#a-sobra-de-centavos-vai-sempre-para-o-mesmo-membro).
-- **O `update: {}` do membro nunca sobrescreve.** Se o membro já existe, a escolha de quem
-  absorve a sobra, feita pelo seed ou depois à mão no banco, fica como está.
-- Contas `conta-c6` (cartão, fecha no dia 4, vence no dia 10) e `conta-externa`, com id fixo
-  porque `dados-ficticios.ts` as referencia por ele e o `upsert` precisa de uma chave.
-- Categorias: as de `CATEGORIAS`, com cor.
+- **Regra:**
+  - Os membros vêm de `EMAILS_AUTORIZADOS`, separados por vírgula, em minúsculas. Lista vazia
+    lança `EMAILS_AUTORIZADOS vazio`. O nome sai da parte local do e-mail, com a inicial em
+    maiúscula, e a cor vem de `CORES_MEMBRO` na ordem da lista.
+  - O primeiro e-mail da lista absorve a sobra de centavos do rateio (`absorveSobra`). É uma
+    escolha determinística para o primeiro seed; o porquê está em
+    [`decisoes.md`](../decisoes.md#a-sobra-de-centavos-vai-sempre-para-o-mesmo-membro).
+  - **O `update: {}` do membro nunca sobrescreve.** Se o membro já existe, a escolha de quem
+    absorve a sobra, feita pelo seed ou depois à mão no banco, fica como está.
+  - Contas `conta-c6` (cartão, fecha no dia 4, vence no dia 10) e `conta-externa`, com id fixo
+    porque `dados-ficticios.ts` as referencia por ele e o `upsert` precisa de uma chave.
+  - Categorias: as de `CATEGORIAS`, com cor.
 
 ## Configuração da raiz
 

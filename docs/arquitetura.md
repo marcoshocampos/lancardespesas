@@ -96,7 +96,7 @@ A ponte com o banco e a sessão. Aqui pode haver I/O; aqui **não** pode haver r
 | `repositorios/terceiro.ts` | [servidor.md#repositoriosterceirots](api/servidor.md#repositoriosterceirots) |
 | `repositorios/configuracao.ts` | [servidor.md#repositoriosconfiguracaots](api/servidor.md#repositoriosconfiguracaots) |
 
-**As três gravações de lançamento rodam dentro de `prisma.$transaction`**, e todo helper do
+**As cinco gravações de lançamento rodam dentro de `prisma.$transaction`**, e todo helper do
 módulo recebe um `ClienteBanco` em vez de fechar sobre o `prisma` global — é o que permite a
 mesma função servir dentro e fora da transação. Quem acrescentar gravação ali **tem que passar
 o `tx` adiante**; usar o `prisma` global dentro da transação escreve por fora dela, e o
@@ -359,8 +359,9 @@ a migration `recorrentes`.
 ### `e2e/`
 
 `lancar-parcelado.spec.ts`, em Playwright, **pulado**: `/despesas` exige login com Google e o
-ambiente não completa o OAuth interativo. O cabeçalho do arquivo tem o passo a passo para
-habilitá-lo (salvar o `storageState` depois de um login manual). Ele **não** entra no
+ambiente não completa o OAuth interativo. O passo a passo para habilitá-lo (salvar o
+`storageState` depois de um login manual) está em
+[`api/scripts.md`](api/scripts.md#e2elancar-parceladospects). Ele **não** entra no
 `npm test`, que é `vitest run`.
 
 ---
@@ -452,19 +453,13 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     transição do envio termina, todo campo com `defaultValue` volta ao valor original —
     inclusive quando o servidor **recusou** a gravação.
 
-    **Medido numa reprodução** com esse mesmo arranjo (`action={fn}`, função síncrona
-    delegando a um `useTransition` interno): o campo voltou ao `defaultValue` em **t=806ms**,
-    no mesmo instante em que a mensagem de recusa apareceu. O caso de controle, com `onSubmit`
-    + `preventDefault`, preservou o que estava digitado até o fim da amostragem (**t=2001ms**).
-
-    Ou seja: com `action`, a pessoa perde o que digitou exatamente em `CONFLITO` e
-    `FATURA_TRAVADA` — as recusas em que a tela manda tentar de novo. Por isso
-    `despesas/painel-lancamento.tsx`, `resumo/conferencia-fatura.tsx` e as três listas de
+    Com `action`, a pessoa perde o que digitou exatamente em `CONFLITO` e `FATURA_TRAVADA` — as
+    recusas em que a tela manda tentar de novo. Por isso
+    `despesas/painel-lancamento.tsx`, `resumo/conferencia-fatura.tsx` e as quatro listas de
     `configuracoes/` usam `onSubmit` com `preventDefault`. **Não "simplifique" de volta para
-    `action={}`.** O registro completo está em
-    [`painel-lancamento.tsx`](api/componentes.md#despesaspainel-lancamentotsx) (o `enviar`) e em
-    [`conferencia-fatura.tsx`](api/componentes.md#resumoconferencia-faturatsx), nas seções de
-    [`api/componentes.md`](api/componentes.md).
+    `action={}`.** A medição (t=806ms contra t=2001ms) está em
+    [`painel-lancamento.tsx`](api/componentes.md#despesaspainel-lancamentotsx), na seção do
+    formulário.
 
     A validação do navegador não muda com isso: `required`, `min` e `max` continuam barrando o
     envio antes de o handler existir.

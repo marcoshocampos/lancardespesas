@@ -288,6 +288,7 @@ export function ListaCategorias({ categorias }: { categorias: Categoria[] }) {
     document.getElementById(idBotaoEditarCategoria(alvo))?.focus();
   }, [editandoId]);
 
+  // Depende da lista, e nao do clique: o botao so existe no bloco novo depois da resposta.
   useEffect(() => {
     const alvo = ultimoArquivamentoRef.current;
     if (alvo === null) return;

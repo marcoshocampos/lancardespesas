@@ -203,9 +203,10 @@ function Formulario({
 
   const [ehReembolso, setEhReembolso] = useState(editando?.linha.ehReembolso ?? false);
 
+  // Nao controlado: so alimenta o aviso, nunca volta para o campo.
   const [terceiroDigitado, setTerceiroDigitado] = useState(editando?.linha.terceiroNome ?? '');
 
-  // Controlado, e o valor nunca volta para o campo — ver docs/api/componentes.md#despesaspainel-lancamentotsx
+  // Controlada, e so ela: ligar o reembolso preenche Terceiros — ver docs/api/componentes.md#despesaspainel-lancamentotsx
   const [categoriaId, setCategoriaId] = useState(
     editando?.linha.categoriaId ?? categoriasOferecidas[0]?.id ?? '',
   );

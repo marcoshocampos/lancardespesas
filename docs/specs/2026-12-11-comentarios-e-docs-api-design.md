@@ -241,7 +241,7 @@ Em *Convenções* do `CLAUDE.md`:
 
 > **Comentários.** Só o aviso que evita bug não óbvio, em `//` de até duas linhas, sem JSDoc
 > descritivo e sem histórico. O contrato e o porquê de cada export vão para
-> [`docs/api/`](docs/api/README.md), e o teste de cobertura cobra a entrada de todo export de
+> [`docs/api/`](../api/README.md), e o teste de cobertura cobra a entrada de todo export de
 > `src/domain/` e `src/server/`.
 
 ## 8. Fora deste documento
