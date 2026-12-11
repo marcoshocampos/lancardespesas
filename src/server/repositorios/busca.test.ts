@@ -3,9 +3,7 @@ import { prisma } from '../db';
 import { buscarLancamentos } from './busca';
 import { criarLancamento, excluirLancamento, type EntradaLancamento } from './lancamento';
 
-// Grava e apaga no banco apontado por DATABASE_URL, como lancamento.test.ts.
-// Mesmo opt-in e mesma guarda: so roda via `npm run test:banco`, contra a
-// branch de teste, e recusa banco que ja tenha lancamento.
+// Apaga dado do banco apontado: so roda pelo npm run test:banco, nunca com TESTE_DESTRUTIVO=1 a mao.
 const podeDestruir = process.env.TESTE_DESTRUTIVO === '1';
 
 describe.skipIf(!podeDestruir)('busca', () => {
@@ -48,7 +46,7 @@ describe.skipIf(!podeDestruir)('busca', () => {
     await limpar();
   });
 
-  // 2099: competencias onde nunca havera dado real.
+  // 2099: competencia onde nunca havera dado real.
   async function criar(extras: Partial<EntradaLancamento> = {}): Promise<string> {
     const resultado = await criarLancamento({
       descricao: 'Farmácia',
@@ -58,7 +56,7 @@ describe.skipIf(!podeDestruir)('busca', () => {
       numeroParcelas: 1,
       escopo: 'PESSOAL',
       membroId,
-      contaId: 'conta-c6', // fecha dia 4, pelo seed
+      contaId: 'conta-c6',
       categoriaId,
       ...extras,
     });
@@ -78,7 +76,7 @@ describe.skipIf(!podeDestruir)('busca', () => {
     expect(resultado.itens.map((i) => i.lancamentoId)).toEqual([vivo]);
   });
 
-  it('acha o parcelado pelo valor da parcela e pelo total', async () => {
+  it('acha o parcelado pelo valor da parcela e pelo total, e leva a origem quando ela esta dentro do lancamento', async () => {
     const id = await criar({ descricao: 'Geladeira', valorCentavos: 8990, numeroParcelas: 3 });
     const competencias = (
       await prisma.parcela.findMany({ where: { lancamentoId: id }, orderBy: { numero: 'asc' } })
@@ -86,7 +84,6 @@ describe.skipIf(!podeDestruir)('busca', () => {
     const [primeira, segunda, terceira] = competencias;
     if (!primeira || !segunda || !terceira) throw new Error('esperava tres parcelas');
 
-    // Origem fora do lancamento: o destino e a primeira competencia.
     const pelaParcela = await buscarLancamentos('89,90', '2001-01');
     expect(pelaParcela.total).toBe(1);
     expect(pelaParcela.itens[0]).toMatchObject({
@@ -100,7 +97,6 @@ describe.skipIf(!podeDestruir)('busca', () => {
 
     expect((await buscarLancamentos('269,70', '2001-01')).total).toBe(1);
 
-    // Origem dentro do lancamento: o destino e ela.
     const daSegunda = await buscarLancamentos('89,90', segunda);
     expect(daSegunda.itens[0]?.competenciaDestino).toBe(segunda);
   });

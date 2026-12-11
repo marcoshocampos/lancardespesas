@@ -14,8 +14,6 @@ const competencia = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mês deve ser A
 const esquemaBase = z
   .object({
     descricao: z.string().trim().min(1, 'Descrição obrigatória').max(120),
-    // Positivo: recorrente e cobranca que se repete. Estorno recorrente nao
-    // existe, e valor zero geraria lancamento que nao soma nada.
     valorCentavos: z.number().int().positive('Valor deve ser maior que zero'),
     escopo: z.enum(['PESSOAL', 'CONJUNTO']),
     membroId: z.string().min(1).optional(),
@@ -34,7 +32,6 @@ async function exigirSessao() {
   if (!sessao?.user) throw new Error('Não autenticado');
 }
 
-/** A lista muda em /recorrentes; a faixa de pendentes muda no Despesas. */
 function revalidarCadastro() {
   revalidatePath('/recorrentes');
   revalidatePath('/despesas');
@@ -56,12 +53,6 @@ export async function acaoEditarRecorrente(id: string, dados: unknown) {
   return resultado;
 }
 
-/**
- * O clique da faixa. Recebe so a competencia: QUAIS recorrentes lancar e
- * decidido no servidor, pela mesma triagem que montou a faixa — a tela nao
- * manda lista de ids, entao nao ha como pedir uma recorrente desativada, de
- * conta travada ou ja lancada.
- */
 export async function acaoLancarRecorrentes(dados: unknown) {
   await exigirSessao();
   const { competencia: alvo } = z.object({ competencia }).parse(dados);

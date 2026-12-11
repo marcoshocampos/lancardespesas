@@ -4,8 +4,7 @@ import { prisma } from '../db';
 import { criarLancamento, type EntradaLancamento } from './lancamento';
 import { acharTerceiro, resolverTerceiro } from './terceiro';
 
-// Este teste GRAVA e APAGA no banco apontado por DATABASE_URL. So roda pelo
-// `npm run test:banco`, que aponta para a branch de teste do Neon.
+// Apaga dado do banco apontado: so roda pelo npm run test:banco, nunca com TESTE_DESTRUTIVO=1 a mao.
 const podeDestruir = process.env.TESTE_DESTRUTIVO === '1';
 
 describe.skipIf(!podeDestruir)('terceiro no banco', () => {
@@ -13,7 +12,7 @@ describe.skipIf(!podeDestruir)('terceiro no banco', () => {
   let categoriaId: string;
   let membroId: string;
 
-  /** Recusa banco com dado real. Roda uma vez, antes da primeira gravacao. */
+  // Recusa banco com dado real. Roda uma vez, antes da primeira gravacao.
   async function exigirBancoLivre(): Promise<void> {
     const existentes = await prisma.lancamento.count();
     if (existentes > 0) {
@@ -32,8 +31,6 @@ describe.skipIf(!podeDestruir)('terceiro no banco', () => {
     await prisma.parcela.deleteMany();
     await prisma.rateio.deleteMany();
     await prisma.lancamento.deleteMany();
-    // Terceiro nao tem seed: no banco de teste, todo terceiro foi a suite que
-    // criou. Depois dos lancamentos, que apontam para eles.
     await prisma.terceiro.deleteMany();
   }
 
@@ -63,11 +60,6 @@ describe.skipIf(!podeDestruir)('terceiro no banco', () => {
     membroId,
   });
 
-  /**
-   * Um reembolso como o codigo de antes gravava: marca ligada, nome em texto e
-   * nenhum terceiro. Cria um lancamento comum e marca por fora, que e o estado
-   * que a migration encontra em producao.
-   */
   async function reembolsoAntigo(
     devedorNome: string | null,
     extras: { criadoEm?: Date; deletadoEm?: Date; comum?: boolean } = {},

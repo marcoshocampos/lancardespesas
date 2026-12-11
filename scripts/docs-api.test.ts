@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const RAIZ = join(import.meta.dirname, '..');
-const CAMADAS = ['src/domain'];
+const CAMADAS = ['src/domain', 'src/server'];
 
 function arquivosDeCodigo(pasta: string): string[] {
   return readdirSync(join(RAIZ, pasta), { recursive: true, encoding: 'utf8' })

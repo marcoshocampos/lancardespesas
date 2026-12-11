@@ -3,20 +3,15 @@ import { criarLancamento, type EntradaLancamento } from './lancamento';
 import { carregarParcelasDaCompetencia } from './resumo';
 import { prisma } from '../db';
 
-// Toca o banco apontado por DATABASE_URL, como lancamento.test.ts. Diferente
-// daquele arquivo, este teste NAO apaga dados existentes: cria um unico
-// lancamento numa competencia futura (2099-01, onde nunca havera dado real) e
-// remove so o que criou no `afterEach`, via delete em cascata pelo id.
 const podeDestruir = process.env.TESTE_DESTRUTIVO === '1';
 
 describe.skipIf(!podeDestruir)('carregarParcelasDaCompetencia — sobra de centavos', () => {
+  // 2099: competencia onde nunca havera dado real. Nao apaga nada alem do que criou.
   const COMPETENCIA_DE_TESTE = '2099-01';
   let lancamentoId: string | undefined;
 
   afterEach(async () => {
     if (lancamentoId) {
-      // Cascade: apaga tambem as Parcelas e os Rateios deste lancamento
-      // (onDelete: Cascade em ambas as relacoes, ver prisma/schema.prisma).
       await prisma.lancamento.delete({ where: { id: lancamentoId } }).catch(() => {});
       lancamentoId = undefined;
     }
@@ -36,7 +31,7 @@ describe.skipIf(!podeDestruir)('carregarParcelasDaCompetencia — sobra de centa
 
     const entrada: EntradaLancamento = {
       descricao: 'teste sobra de centavos (apagado ao final)',
-      valorCentavos: 101, // impar: 50 + 51, a sobra decide quem fica com o extra
+      valorCentavos: 101,
       origemValor: 'POR_PARCELA',
       dataCompra: `${COMPETENCIA_DE_TESTE}-15`,
       numeroParcelas: 1,
