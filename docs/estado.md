@@ -6,7 +6,7 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 ## Onde estamos
 
 **Em 2026-12-11 o código perdeu quase todos os comentários, e o porquê foi para
-[`api/`](api/README.md)** (branch `docs-api`, sem merge). Ficaram só os avisos que evitam bug,
+[`api/`](api/README.md)**. Ficaram só os avisos que evitam bug,
 em até duas linhas. O contrato de cada export mora agora em `docs/api/`, um arquivo por camada,
 e `scripts/docs-api.test.ts` cobra a entrada de todo export de `src/domain/` e `src/server/`.
 Nenhuma linha de código mudou: um verificador comparou o código sem comentários antes e depois,
