@@ -14,15 +14,11 @@ export function faixaDaLinha(linha: LinhaGrade): Faixa {
   return { inicial: linha.parcelaInicial, final: linha.parcelaFinal };
 }
 
-/** A linha tem mais de uma parcela para escolher; senao o controle nao aparece. */
 export function temAlcance(linha: LinhaGrade): boolean {
   return linha.parcelaFinal > linha.parcelaInicial;
 }
 
-/**
- * A trava que o alcance encontraria, vista da tela. So enxerga as faturas da
- * janela carregada: quem decide de verdade e a barreira do servidor.
- */
+// So a janela carregada: quem decide de verdade e a barreira do servidor.
 export function travaDoAlcance(
   linha: LinhaGrade,
   competencia: string,
@@ -48,10 +44,6 @@ export function opcoesDeAlcance(
   });
 }
 
-/**
- * O primeiro alcance livre, do menos ao mais abrangente. `null` quando nem
- * "so esta" esta livre — o mes da propria linha esta travado.
- */
 export function alcanceInicial(opcoes: readonly OpcaoDeAlcance[]): Alcance | null {
   return opcoes.find((o) => o.bloqueio === null)?.valor ?? null;
 }

@@ -5,21 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 type Props = {
-  /** O mes aberto: vai junto na busca, para o clique e o "Limpar" voltarem a ele. */
   competencia: string;
-  /** O filtro de conta ligado, se houver. Nao restringe a busca — so volta no "Limpar". */
   conta: string | undefined;
-  /** O termo buscado, ja sem espacos nas pontas. Vazio fora de uma busca. */
   termo: string;
 };
 
-/**
- * A barra de busca do Despesas. Buscar e navegar: um formulario GET para a
- * propria pagina, com `q`, e a pagina decide o resto. Sem estado aqui.
- *
- * O campo NAO recebe foco ao abrir: o Despesas e aberto o tempo todo, e roubar
- * o foco a cada visita atrapalharia quem so quer lancar.
- */
 export function BarraBusca({ competencia, conta, termo }: Props) {
   const limpar = conta
     ? `/despesas?competencia=${competencia}&conta=${conta}`
@@ -38,9 +28,7 @@ export function BarraBusca({ competencia, conta, termo }: Props) {
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-tinta-fraca"
         />
-        {/* `key={termo}`: numa navegacao sem recarga o React reaproveita este
-            input, e campo nao controlado ignora `defaultValue` novo. Sem a key,
-            clicar num resultado deixaria o termo antigo escrito na barra. */}
+        {/* key={termo}: sem ela, clicar num resultado deixa o termo antigo escrito na barra. */}
         <Input
           key={termo}
           id="busca-termo"

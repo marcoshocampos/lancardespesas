@@ -4,7 +4,6 @@ import type { Alcance } from '@/domain/divisao';
 
 export type OpcaoDeAlcance = {
   valor: Alcance;
-  /** Por que esta opcao esta desabilitada, ou `null` se pode ser escolhida. */
   bloqueio: string | null;
 };
 
@@ -15,7 +14,6 @@ const ROTULOS: Record<Alcance, string> = {
 };
 
 type Props = {
-  /** `name` dos radios: unico na pagina, para dois controles nao se misturarem. */
   nome: string;
   valor: Alcance;
   opcoes: readonly OpcaoDeAlcance[];
@@ -23,15 +21,6 @@ type Props = {
   desabilitado?: boolean | undefined;
 };
 
-/**
- * O alcance de uma edicao ou exclusao de parcelado: so a parcela clicada, ela
- * e as seguintes, ou todas.
- *
- * Radios nativos com cara de controle segmentado: setas do teclado, foco e
- * leitor de tela vem do navegador, sem dependencia nova. Opcao barrada pela
- * trava fica desabilitada com o motivo escrito embaixo — esconde-la deixaria a
- * pessoa sem saber por que ela sumiu.
- */
 export function ControleAlcance({ nome, valor, opcoes, onMudar, desabilitado }: Props) {
   const bloqueadas = opcoes.filter((o) => o.bloqueio !== null);
 

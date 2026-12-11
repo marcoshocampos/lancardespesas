@@ -8,21 +8,6 @@ import { formatarBRL } from '@/domain/money';
 import { acaoLancarRecorrentes } from '@/server/actions/recorrente';
 import type { RecorrentePendente } from '@/server/repositorios/recorrente';
 
-/**
- * O que é fixo no mês e ainda não foi lançado, com um clique para lançar.
- *
- * **Nada nasce sozinho.** A regra original previa gerar "na primeira vez que
- * alguém abre o mês", e isso foi trocado por este clique de propósito: para o
- * framework, renderizar a página não é o mesmo que alguém abri-la — ele
- * renderiza de novo após cada gravação e pode renderizar adiantado. Gerar na
- * renderização seria lançar despesa sem ninguém pedir. Ver `docs/decisoes.md`.
- *
- * O clique manda só a competência. Quais recorrentes entram é decidido no
- * servidor, pela mesma triagem que montou esta lista — então a lista mostrada
- * e o que é gravado não têm como divergir por causa da tela.
- *
- * Some quando não há pendência, que é o estado da maior parte do mês.
- */
 export function FaixaRecorrentes({
   pendentes,
   competencia,
@@ -48,8 +33,6 @@ export function FaixaRecorrentes({
           );
         }
         if (resultado.puladas > 0) {
-          // Fatura fechada no meio do caminho, ou a outra pessoa clicou junto.
-          // Nao e erro: o que ficou de fora ou ja esta lancado ou nao pode ser.
           setErro(
             resultado.puladas === 1
               ? 'Uma recorrente ficou de fora: a fatura dela foi fechada ou ela já tinha sido lançada.'
