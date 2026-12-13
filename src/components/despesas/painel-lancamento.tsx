@@ -540,7 +540,7 @@ function Formulario({
 
         <div className="grid grid-cols-2 gap-3">
           {partes === null ? (
-            <div className="space-y-1.5">
+            <div key="de-quem" className="space-y-1.5">
               <Label htmlFor="campo-escopo">De quem</Label>
               <Select name="escopo" required defaultValue={deQuem} onValueChange={setDeQuem} disabled={soValor}>
                 <SelectTrigger id="campo-escopo" className="w-full">
@@ -557,7 +557,7 @@ function Formulario({
               </Select>
             </div>
           ) : terceiroNaDivisao ? (
-            <div className="space-y-1.5">
+            <div key="quem-adiantou" className="space-y-1.5">
               <Label htmlFor="campo-adiantou">Quem adiantou</Label>
               <Select name="escopo" required defaultValue={adiantou} onValueChange={setAdiantou} disabled={soValor}>
                 <SelectTrigger id="campo-adiantou" className="w-full">
@@ -574,7 +574,7 @@ function Formulario({
               </Select>
             </div>
           ) : (
-            <div aria-hidden="true" />
+            <div key="vazio" aria-hidden="true" />
           )}
           <div className="space-y-1.5">
             <Label htmlFor="campo-parcelas">Parcelas</Label>
