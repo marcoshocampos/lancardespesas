@@ -309,7 +309,8 @@ Três coisas valem para as gravações:
 - **Dividir não passa pela barreira.** `separar` cria o lançamento do pedaço com os mesmos campos
   e **move** as linhas da faixa, trocando só o `lancamentoId`: id, número, valor e competência
   ficam, então nada do que a fatura mostra muda. Com `deletadoEm` preenchido é a exclusão de um
-  pedaço, que nasce na lixeira. Copia também as partes, com a mesma ordem. A marca de recorrente não é copiada, porque o par é único no
+  pedaço, que nasce na lixeira. Copia também as partes, com a mesma ordem. Leva junto o recebido de cada parte
+  nas parcelas que move. A marca de recorrente não é copiada, porque o par é único no
   banco e copiá-la derrubaria a transação. Ver
   [linha movida não passa pela barreira](../decisoes.md#linha-movida-não-passa-pela-barreira).
 
@@ -437,10 +438,14 @@ Manda para a lixeira um lançamento inteiro, ou só parte de um parcelado.
 - **Regra:** `NO_LUGAR` preenche `deletadoEm` e sobe a versão. `DIVIDIR` encolhe o original, move
   as parcelas de depois para um lançamento vivo e as do alcance para um lançamento que **nasce
   excluído**; a lixeira o restaura como qualquer outro. A barreira olha só as linhas que saem
-  dos meses.
+  dos meses. **O recebido acompanha o terceiro e o número da parcela.** Continua o recebido de
+  quem continua na compra, e sai o de quem saiu. Dividir um reembolso leva o recebido de cada
+  parcela para a parte do mesmo terceiro, e desfazer a divisão o traz de volta para a parcela.
+  O reembolso que segue inteiro guarda o recebido mesmo trocando o terceiro, como antes das
+  partes.
 - **Recusa:** `CONFLITO` e `FATURA_TRAVADA`.
 
-### `marcarReembolso(id, versao, numero, recebido): Promise<ResultadoGravacao | { ok: false, motivo: 'NAO_E_REEMBOLSO' }>`
+### `marcarReembolso(id, versao, numero, recebido, parteId?): Promise<ResultadoGravacao | { ok: false, motivo: 'NAO_E_REEMBOLSO' }>`
 
 Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
 
@@ -449,6 +454,10 @@ Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
   parcela, porque o `id` muda a cada edição. **Não altera valor nenhum:** o lançamento já está
   fora do gasto do casal e dentro do Somado nos dois estados; a marca só responde de quem ainda
   cobrar. Por isso não passa pela barreira de fatura travada.
+- **Regra, com `parteId`:** marca a parte de terceiro de uma compra dividida, numa tabela
+  própria (`ParteRecebida`): Fulana devolver não marca Beltrana. O lock é o mesmo, o do
+  lançamento. Parte de outro destino é `NAO_E_REEMBOLSO`; parte que não existe mais (a outra
+  pessoa editou as partes, que ganham id novo) é `CONFLITO`.
 - **Por quê:** o lock otimista continua sendo o do **lançamento**, como em toda gravação dele:
   duas pessoas marcando ao mesmo tempo não podem se sobrescrever em silêncio. Lock e marca vão
   na mesma transação, e separados uma parcela inexistente gastaria a versão sem marcar nada.

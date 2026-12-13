@@ -256,32 +256,52 @@ function lerOriginal(db: ClienteBanco, id: string) {
   });
 }
 
-type Marcas = { cancelados: ReadonlySet<number>; recebidos: ReadonlySet<number> };
+type Marcas = {
+  cancelados: ReadonlySet<number>;
+  recebidos: ReadonlySet<number>;
+  // O recebido acompanha o terceiro: so volta na parte, ou no reembolso inteiro, do mesmo terceiro.
+  recebidosPorTerceiro: ReadonlyMap<string, ReadonlySet<number>>;
+};
 
-const SEM_MARCAS: Marcas = { cancelados: new Set(), recebidos: new Set() };
+const SEM_MARCAS: Marcas = { cancelados: new Set(), recebidos: new Set(), recebidosPorTerceiro: new Map() };
 
-function marcasDe(
-  linhas: readonly { numero: number; cancelada: boolean; reembolsoRecebido: boolean }[],
-): Marcas {
+function marcasDe(original: Original, saem: Original['parcelas']): Marcas {
+  const numeros = new Set(saem.map((l) => l.numero));
+  const recebidos = new Set(saem.filter((l) => l.reembolsoRecebido).map((l) => l.numero));
+  const recebidosPorTerceiro = new Map<string, ReadonlySet<number>>();
+  if (original.terceiroId !== null) recebidosPorTerceiro.set(original.terceiroId, recebidos);
+  for (const parte of original.partes) {
+    if (parte.terceiroId === null) continue;
+    const daParte = parte.recebidas.map((r) => r.numero).filter((n) => numeros.has(n));
+    recebidosPorTerceiro.set(parte.terceiroId, new Set(daParte));
+  }
   return {
-    cancelados: new Set(linhas.filter((l) => l.cancelada).map((l) => l.numero)),
-    recebidos: new Set(linhas.filter((l) => l.reembolsoRecebido).map((l) => l.numero)),
+    cancelados: new Set(saem.filter((l) => l.cancelada).map((l) => l.numero)),
+    recebidos,
+    recebidosPorTerceiro,
   };
+}
+
+function recebeu(marcas: Marcas, terceiroId: string | null, numero: number): boolean {
+  return terceiroId !== null && marcas.recebidosPorTerceiro.get(terceiroId)?.has(numero) === true;
 }
 
 async function gravarParcelas(
   db: ClienteBanco,
   lancamentoId: string,
   parcelas: readonly ParcelaGerada[],
-  ehReembolso: boolean,
+  reembolso: { statusReembolso: 'PENDENTE' | null; terceiroId: string | null },
   marcas: Marcas,
 ): Promise<void> {
+  const inteiro = reembolso.statusReembolso !== null;
   await db.parcela.createMany({
     data: parcelas.map((p) => ({
       ...p,
       lancamentoId,
       cancelada: marcas.cancelados.has(p.numero),
-      reembolsoRecebido: ehReembolso && marcas.recebidos.has(p.numero),
+      // O reembolso que segue inteiro guarda o recebido mesmo trocando o terceiro, como antes das partes.
+      reembolsoRecebido:
+        inteiro && (marcas.recebidos.has(p.numero) || recebeu(marcas, reembolso.terceiroId, p.numero)),
     })),
   });
 }
@@ -299,11 +319,24 @@ async function gravarRateio(db: ClienteBanco, lancamentoId: string, precisa: boo
   });
 }
 
-async function gravarPartes(db: ClienteBanco, lancamentoId: string, partes: readonly ParteResolvida[]): Promise<void> {
+async function gravarPartes(
+  db: ClienteBanco,
+  lancamentoId: string,
+  partes: readonly ParteResolvida[],
+  marcas: Marcas,
+  parcelas: readonly ParcelaGerada[],
+): Promise<void> {
   if (partes.length === 0) return;
-  await db.parteDoLancamento.createMany({
+  const gravadas = await db.parteDoLancamento.createManyAndReturn({
     data: partes.map((parte, ordem) => ({ lancamentoId, ordem, ...parte })),
+    select: { id: true, terceiroId: true },
   });
+  const recebidas = gravadas.flatMap((parte) =>
+    parcelas
+      .filter((p) => recebeu(marcas, parte.terceiroId, p.numero))
+      .map((p) => ({ parteId: parte.id, numero: p.numero })),
+  );
+  if (recebidas.length > 0) await db.parteRecebida.createMany({ data: recebidas });
 }
 
 type Original = NonNullable<Awaited<ReturnType<typeof lerOriginal>>>;
@@ -351,7 +384,7 @@ async function separar(
     });
   }
   for (const parte of original.partes) {
-    await db.parteDoLancamento.create({
+    const copia = await db.parteDoLancamento.create({
       data: {
         lancamentoId: pedaco.id,
         ordem: parte.ordem,
@@ -360,6 +393,11 @@ async function separar(
         membroId: parte.membroId,
         terceiroId: parte.terceiroId,
       },
+      select: { id: true },
+    });
+    await db.parteRecebida.updateMany({
+      where: { parteId: parte.id, numero: { gte: faixa.inicial, lte: faixa.final } },
+      data: { parteId: copia.id },
     });
   }
   return pedaco.id;
@@ -470,8 +508,8 @@ export async function criarLancamento(entrada: EntradaLancamento): Promise<Resul
       },
     });
 
-    await gravarParcelas(tx, lancamento.id, parcelas, campos.statusReembolso !== null, SEM_MARCAS);
-    await gravarPartes(tx, lancamento.id, destinos.partes);
+    await gravarParcelas(tx, lancamento.id, parcelas, campos, SEM_MARCAS);
+    await gravarPartes(tx, lancamento.id, destinos.partes, SEM_MARCAS, parcelas);
     await gravarRateio(tx, lancamento.id, precisaDeRateio(campos.escopo, destinos));
     return { ok: true, id: lancamento.id };
   });
@@ -549,15 +587,18 @@ export async function editarLancamento(
     });
     if (alteradas.count === 0) return conflito(tx, id);
 
-    const marcas = marcasDe(saem);
+    const marcas = marcasDe(original, saem);
     await tx.parcela.deleteMany({
       where: { lancamentoId: id, numero: { gte: plano.alcance.inicial, lte: plano.alcance.final } },
     });
+    await tx.parteRecebida.deleteMany({
+      where: { parte: { lancamentoId: id }, numero: { gte: plano.alcance.inicial, lte: plano.alcance.final } },
+    });
 
     if (plano.tipo === 'NO_LUGAR') {
-      await gravarParcelas(tx, id, entram, campos.statusReembolso !== null, marcas);
+      await gravarParcelas(tx, id, entram, campos, marcas);
       await tx.parteDoLancamento.deleteMany({ where: { lancamentoId: id } });
-      await gravarPartes(tx, id, destinos.partes);
+      await gravarPartes(tx, id, destinos.partes, marcas, entram);
       await tx.rateio.deleteMany({ where: { lancamentoId: id } });
       await gravarRateio(tx, id, precisaDeRateio(campos.escopo, destinos));
       return { ok: true };
@@ -568,8 +609,8 @@ export async function editarLancamento(
     const novo = await tx.lancamento.create({
       data: { ...campos, ...colunasDaFaixa(faixaNova, efetiva.numeroParcelas) },
     });
-    await gravarParcelas(tx, novo.id, entram, campos.statusReembolso !== null, marcas);
-    await gravarPartes(tx, novo.id, destinos.partes);
+    await gravarParcelas(tx, novo.id, entram, campos, marcas);
+    await gravarPartes(tx, novo.id, destinos.partes, marcas, entram);
     await gravarRateio(tx, novo.id, precisaDeRateio(campos.escopo, destinos));
     return { ok: true };
   });
@@ -612,19 +653,61 @@ export async function excluirLancamento(
   });
 }
 
+type ResultadoMarca = ResultadoGravacao | { ok: false; motivo: 'NAO_E_REEMBOLSO' };
+
+async function marcarParte(
+  tx: ClienteBanco,
+  id: string,
+  versao: number,
+  numero: number,
+  recebido: boolean,
+  parteId: string,
+): Promise<ResultadoMarca> {
+  const parte = await tx.parteDoLancamento.findUnique({
+    where: { id: parteId },
+    select: { lancamentoId: true, destino: true },
+  });
+  // Parte que sumiu e edicao da outra pessoa: as partes ganham id novo a cada gravacao.
+  if (!parte || parte.lancamentoId !== id) return conflito(tx, id);
+  if (parte.destino !== 'TERCEIRO') return { ok: false, motivo: 'NAO_E_REEMBOLSO' };
+
+  const alteradas = await tx.lancamento.updateMany({
+    where: { id, versao, deletadoEm: null },
+    data: { versao: { increment: 1 } },
+  });
+  if (alteradas.count === 0) return conflito(tx, id);
+
+  if ((await tx.parcela.count({ where: { lancamentoId: id, numero } })) === 0) {
+    throw new Error(`Lancamento ${id} nao tem parcela ${numero}`);
+  }
+  if (recebido) {
+    await tx.parteRecebida.upsert({
+      where: { parteId_numero: { parteId, numero } },
+      create: { parteId, numero },
+      update: {},
+    });
+  } else {
+    await tx.parteRecebida.deleteMany({ where: { parteId, numero } });
+  }
+  return { ok: true };
+}
+
 export async function marcarReembolso(
   id: string,
   versao: number,
   numero: number,
   recebido: boolean,
-): Promise<ResultadoGravacao | { ok: false; motivo: 'NAO_E_REEMBOLSO' }> {
-  return prisma.$transaction(async (tx) => {
+  parteId?: string,
+): Promise<ResultadoMarca> {
+  return prisma.$transaction(async (tx): Promise<ResultadoMarca> => {
+    if (parteId !== undefined) return marcarParte(tx, id, versao, numero, recebido, parteId);
+
     const atual = await tx.lancamento.findUnique({
       where: { id },
       select: { statusReembolso: true },
     });
     if (atual && atual.statusReembolso === null) {
-      return { ok: false, motivo: 'NAO_E_REEMBOLSO' } as const;
+      return { ok: false, motivo: 'NAO_E_REEMBOLSO' };
     }
 
     const alteradas = await tx.lancamento.updateMany({
@@ -633,7 +716,7 @@ export async function marcarReembolso(
     });
     if (alteradas.count === 0) {
       const encontrado = await tx.lancamento.findUnique({ where: { id } });
-      return { ok: false, motivo: 'CONFLITO', atual: encontrado } as const;
+      return { ok: false, motivo: 'CONFLITO', atual: encontrado };
     }
 
     const marcadas = await tx.parcela.updateMany({
@@ -643,7 +726,7 @@ export async function marcarReembolso(
     if (marcadas.count === 0) {
       throw new Error(`Lancamento ${id} nao tem parcela ${numero}`);
     }
-    return { ok: true } as const;
+    return { ok: true };
   });
 }
 

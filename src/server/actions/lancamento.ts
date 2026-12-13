@@ -105,12 +105,13 @@ const esquemaReembolso = z.object({
   versao: z.number().int().min(1),
   numero: z.number().int().min(1),
   recebido: z.boolean(),
+  parteId: z.string().min(1).optional(),
 });
 
 export async function acaoMarcarReembolso(dados: unknown) {
   await exigirSessao();
-  const { id, versao, numero, recebido } = esquemaReembolso.parse(dados);
-  const resultado = await marcarReembolso(id, versao, numero, recebido);
+  const { id, versao, numero, recebido, parteId } = esquemaReembolso.parse(dados);
+  const resultado = await marcarReembolso(id, versao, numero, recebido, parteId);
   if (resultado.ok) {
     revalidatePath('/resumo');
     revalidatePath('/despesas');

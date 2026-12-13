@@ -4,7 +4,14 @@ import { chaveDoTerceiro } from '@/domain/terceiro';
 import { prisma } from '../db';
 import { buscarLancamentos } from './busca';
 import { carregarParcelasParaGraficos } from './graficos';
-import { criarLancamento, editarLancamento, type EntradaLancamento } from './lancamento';
+import {
+  criarLancamento,
+  editarLancamento,
+  excluirLancamento,
+  marcarReembolso,
+  restaurarLancamento,
+  type EntradaLancamento,
+} from './lancamento';
 import { carregarLinhasDaGrade, carregarParcelasDaCompetencia, carregarReembolsosDaCompetencia } from './resumo';
 
 // Apaga dado do banco apontado: so roda pelo npm run test:banco, nunca com TESTE_DESTRUTIVO=1 a mao.
@@ -481,6 +488,178 @@ describe.skipIf(!podeDestruir)('compra dividida', () => {
 
       expect(resultado).toMatchObject({ ok: false, motivo: 'FATURA_TRAVADA' });
       expect(await prisma.terceiro.findUnique({ where: { chave: 'ciclana' } })).toBeNull();
+    });
+  });
+
+  describe('recebido por parte', () => {
+    const parteDe = async (lancamentoId: string, terceiro: string) => {
+      const parte = (await partesDe(lancamentoId)).find((p) => p.terceiro?.nome === terceiro);
+      if (!parte) throw new Error(`sem parte de ${terceiro}`);
+      return parte;
+    };
+    const recebidasDe = async (lancamentoId: string, terceiro: string) =>
+      (await parteDe(lancamentoId, terceiro)).recebidas.map((r) => r.numero);
+
+    it('marca a parte de um terceiro sem marcar a do outro, e desmarca', async () => {
+      const id = await criarOk(jantar());
+      const fulana = await parteDe(id, 'Fulana');
+
+      expect(await marcarReembolso(id, 1, 1, true, fulana.id)).toEqual({ ok: true });
+      expect(await recebidasDe(id, 'Fulana')).toEqual([1]);
+      expect(await recebidasDe(id, 'Beltrana')).toEqual([]);
+
+      expect(await marcarReembolso(id, 2, 1, false, fulana.id)).toEqual({ ok: true });
+      expect(await recebidasDe(id, 'Fulana')).toEqual([]);
+    });
+
+    it('recusa marcar parte que nao e de terceiro, sem gastar a versao', async () => {
+      const id = await criarOk(jantar());
+      const [doConjunto] = await partesDe(id);
+      if (!doConjunto) throw new Error('sem parte');
+
+      expect(await marcarReembolso(id, 1, 1, true, doConjunto.id)).toEqual({ ok: false, motivo: 'NAO_E_REEMBOLSO' });
+      expect((await prisma.lancamento.findUniqueOrThrow({ where: { id } })).versao).toBe(1);
+    });
+
+    it('recusa a segunda marcacao concorrente em vez de sobrescrever', async () => {
+      const id = await criarOk(jantar());
+      const fulana = await parteDe(id, 'Fulana');
+
+      expect((await marcarReembolso(id, 1, 1, true, fulana.id)).ok).toBe(true);
+      expect(await marcarReembolso(id, 1, 1, false, fulana.id)).toMatchObject({ ok: false, motivo: 'CONFLITO' });
+      expect(await recebidasDe(id, 'Fulana')).toEqual([1]);
+    });
+
+    it('marcar parcela que nao existe falha sem gastar a versao', async () => {
+      const id = await criarOk(jantar());
+      const fulana = await parteDe(id, 'Fulana');
+
+      await expect(marcarReembolso(id, 1, 7, true, fulana.id)).rejects.toThrow('nao tem parcela 7');
+      expect((await prisma.lancamento.findUniqueOrThrow({ where: { id } })).versao).toBe(1);
+    });
+
+    it('o A receber mostra o recebido de cada parte', async () => {
+      const id = await criarOk(jantar());
+      const fulana = await parteDe(id, 'Fulana');
+      await marcarReembolso(id, 1, 1, true, fulana.id);
+
+      const linhas = await carregarReembolsosDaCompetencia('2026-08');
+
+      expect(linhas.map((l) => [l.terceiroNome, l.recebido])).toEqual([
+        ['Fulana', true],
+        ['Beltrana', false],
+      ]);
+    });
+
+    it('editar todas preserva o recebido de quem continua, e tira o de quem saiu', async () => {
+      const id = await criarOk(jantar());
+      await marcarReembolso(id, 1, 1, true, (await parteDe(id, 'Fulana')).id);
+      await marcarReembolso(id, 2, 1, true, (await parteDe(id, 'Beltrana')).id);
+
+      const resultado = await editarLancamento(
+        id,
+        3,
+        jantar({
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 15000 },
+            { destino: 'TERCEIRO', terceiroNome: 'Fulana', valorCentavos: 15000 },
+          ],
+        }),
+      );
+
+      expect(resultado).toEqual({ ok: true });
+      expect(await recebidasDe(id, 'Fulana')).toEqual([1]);
+      expect(await prisma.parteRecebida.count()).toBe(1);
+    });
+
+    it('separar leva o recebido de cada parte junto com a parcela', async () => {
+      const id = await criarOk(jantar({ numeroParcelas: 3 }));
+      await marcarReembolso(id, 1, 3, true, (await parteDe(id, 'Fulana')).id);
+
+      const resultado = await editarLancamento(id, 2, { ...entrada(), valorCentavos: 15000 }, 'SO_ESTA', 2);
+
+      expect(resultado).toEqual({ ok: true });
+      const ultimo = await prisma.lancamento.findFirstOrThrow({ where: { parcelaInicial: 3 } });
+      expect(await recebidasDe(ultimo.id, 'Fulana')).toEqual([3]);
+      expect(await recebidasDe(id, 'Fulana')).toEqual([]);
+    });
+
+    it('esta e as seguintes leva o recebido das parcelas do alcance para o pedaco novo', async () => {
+      const id = await criarOk(jantar({ numeroParcelas: 3 }));
+      await marcarReembolso(id, 1, 1, true, (await parteDe(id, 'Fulana')).id);
+      await marcarReembolso(id, 2, 3, true, (await parteDe(id, 'Fulana')).id);
+
+      const resultado = await editarLancamento(
+        id,
+        3,
+        jantar({ numeroParcelas: 3, descricao: 'jantar (corrigido)' }),
+        'ESTA_E_SEGUINTES',
+        2,
+      );
+
+      expect(resultado).toEqual({ ok: true });
+      const novo = await prisma.lancamento.findFirstOrThrow({ where: { parcelaInicial: 2 } });
+      expect(await recebidasDe(id, 'Fulana')).toEqual([1]);
+      expect(await recebidasDe(novo.id, 'Fulana')).toEqual([3]);
+    });
+
+    it('dividir um reembolso leva o recebido da parcela para a parte do terceiro', async () => {
+      const id = await criarOk({ ...entrada(), numeroParcelas: 2, ehReembolso: true, terceiroNome: 'Tia Cida' });
+      await marcarReembolso(id, 1, 1, true);
+
+      const resultado = await editarLancamento(
+        id,
+        2,
+        jantar({
+          numeroParcelas: 2,
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 15000 },
+            { destino: 'TERCEIRO', terceiroNome: 'Tia Cida', valorCentavos: 15000 },
+          ],
+        }),
+      );
+
+      expect(resultado).toEqual({ ok: true });
+      expect(await recebidasDe(id, 'Tia Cida')).toEqual([1]);
+      const parcelas = await prisma.parcela.findMany({ where: { lancamentoId: id }, orderBy: { numero: 'asc' } });
+      expect(parcelas.map((p) => p.reembolsoRecebido)).toEqual([false, false]);
+    });
+
+    it('desfazer a divisao traz o recebido do terceiro de volta para a parcela', async () => {
+      const id = await criarOk(
+        jantar({
+          numeroParcelas: 2,
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 15000 },
+            { destino: 'TERCEIRO', terceiroNome: 'Tia Cida', valorCentavos: 15000 },
+          ],
+        }),
+      );
+      await marcarReembolso(id, 1, 2, true, (await parteDe(id, 'Tia Cida')).id);
+
+      const resultado = await editarLancamento(id, 2, {
+        ...entrada(),
+        numeroParcelas: 2,
+        ehReembolso: true,
+        terceiroNome: 'Tia Cida',
+      });
+
+      expect(resultado).toEqual({ ok: true });
+      const parcelas = await prisma.parcela.findMany({ where: { lancamentoId: id }, orderBy: { numero: 'asc' } });
+      expect(parcelas.map((p) => p.reembolsoRecebido)).toEqual([false, true]);
+      expect(await prisma.parteDoLancamento.count()).toBe(0);
+    });
+
+    it('excluir e restaurar levam a compra inteira, com as partes e o recebido', async () => {
+      const id = await criarOk(jantar());
+      await marcarReembolso(id, 1, 1, true, (await parteDe(id, 'Fulana')).id);
+
+      expect(await excluirLancamento(id, 2)).toEqual({ ok: true });
+      expect(await carregarLinhasDaGrade('2026-08')).toHaveLength(0);
+
+      expect(await restaurarLancamento(id, 3)).toEqual({ ok: true });
+      expect(await carregarLinhasDaGrade('2026-08')).toHaveLength(3);
+      expect(await recebidasDe(id, 'Fulana')).toEqual([1]);
     });
   });
 });
