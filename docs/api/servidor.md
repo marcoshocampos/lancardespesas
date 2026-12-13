@@ -76,10 +76,13 @@ A compra ou despesa registrada, uma vez. É a parcela, e não ele, que aparece n
 - `terceiroId`: quem vai devolver, e só sobrevive junto com `statusReembolso`: desligar a marca
   apaga o terceiro, porque deixar a ligação gravada produziria um lançamento comum apontando
   para quem devia, que reapareceria do nada se alguém religasse a marca.
-- `devedorNome`: texto livre de antes do cadastro de terceiros. O código não lê mais; grava nele
-  o nome do terceiro só para a volta ao deploy anterior continuar mostrando os nomes. Sai numa
-  migration do bloco 3 (ver
-  [`devedorNome` continua gravado](../decisoes.md#devedornome-continua-gravado-até-o-bloco-3)).
+- Na compra **dividida** (com `partes`), `statusReembolso` e `terceiroId` ficam nulos: quem é
+  reembolso são as partes de terceiros. `escopo` e `membroId` dizem **quem adiantou** o dinheiro
+  delas; numa divisão só do casal, a gravação grava `CONJUNTO`.
+- `devedorNome`: saiu do `schema.prisma` no bloco 3, e o código não o lê nem o grava. A coluna
+  continua no banco, nula em todo lançamento gravado desde então, até a migration de remoção, que
+  roda depois do push do bloco 3 (ver o
+  [design da compra dividida, 5.2](../specs/2026-12-13-compra-dividida-design.md#52-duas-migrations-em-dois-momentos)).
 - `versao`: o lock otimista; toda gravação faz `WHERE versao = ?` e soma 1.
 - `deletadoEm`: nada é apagado de verdade; a lixeira é `deletadoEm` preenchido.
 - `recorrenteId` e `competenciaRecorrente`: de qual recorrente e de qual competência este
@@ -117,6 +120,32 @@ O valor de cada cota é calculado por [`ratear`](dominio.md#ratearvalorcentavos-
 leitura, sobre o valor **da parcela**
 ([decisão](../decisoes.md#o-rateio-é-calculado-sobre-o-valor-da-parcela)). `percentual` é o
 único `Float` do schema e não é dinheiro. O par `(lancamentoId, membroId)` é único.
+
+### `ParteDoLancamento`
+
+Uma parte de uma compra dividida. Só a compra dividida tem partes, no mínimo duas; a compra sem
+divisão não ganha linha aqui e vale como uma parte única de 100%. Apagar o lançamento apaga as
+partes (`Cascade`).
+
+- `ordem`: a posição no painel, a partir de 0. A sobra de centavos da fatia vai para a de menor
+  ordem. O par `(lancamentoId, ordem)` é único.
+- `valorCentavos`: o valor da parte, na mesma unidade do valor digitado da compra (o total ou a
+  parcela). A soma das partes fecha com ele.
+- `destino`, `membroId`, `terceiroId`: `MEMBRO` tem `membroId`; `TERCEIRO` tem `terceiroId`;
+  `CONJUNTO` não tem nenhum. O banco não confere isso: a gravação confere (ver
+  [`validarPartes`](dominio.md#validarpartespartes-valorcentavos-adiantou-string--null)).
+- A **fatia** de uma parte numa parcela não é gravada: sai de
+  [`fatiasDaParcela`](dominio.md#fatiasdaparcelavalorparcela-valores-centavos) na leitura.
+
+### `ParteRecebida`
+
+O terceiro de uma parte já devolveu a parcela `numero`. Existir a linha é ter sido devolvido. A
+chave é o par `(parteId, numero)`, e apagar a parte apaga as marcas (`Cascade`). O recebido da
+compra sem divisão continua em `Parcela.reembolsoRecebido`.
+
+### `DestinoDaParte`
+
+`MEMBRO`, `CONJUNTO` e `TERCEIRO`.
 
 ### `Fatura`
 
@@ -364,9 +393,7 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   não tem volta, e sem isso abrir uma parcela do meio e salvar deixava três lançamentos. Em
   `NO_LUGAR` continua regravando, como sempre: ali não há pedaço que nasça. O terceiro é só
   *previsto* ([`acharTerceiro`](#acharterceirodb-nome-promiseterceirogravado--null), sem criar
-  nada): nome novo conta como mudança. O
-  `devedorNome` fica fora da comparação: é cópia do nome do terceiro, e quem diz se o terceiro
-  mudou é o `terceiroId`. Ver
+  nada): nome novo conta como mudança. Ver
   [salvar sem mudar nada não divide](../decisoes.md#salvar-sem-mudar-nada-não-divide).
 - **A barreira** olha as linhas que saem (as do alcance, onde estão hoje, com a conta de hoje) e
   as que entram (para onde a edição as leva, com a conta nova). Linha movida para o pedaço de
@@ -709,8 +736,7 @@ Grava o nome aparado e a chave que decide quem é a mesma pessoa
 Renomeia, e a chave é recalculada.
 
 - **Regra:** renomear muda o nome em todo lugar, porque os lançamentos apontam para o terceiro.
-  Outra grafia do mesmo nome passa, porque a chave é a do próprio registro. `Lancamento.devedorNome`
-  não é reescrito: só serve à volta ao deploy anterior.
+  Outra grafia do mesmo nome passa, porque a chave é a do próprio registro.
 - **Recusa:** `NOME_DUPLICADO`, `NAO_ENCONTRADO`.
 
 ### `arquivarTerceiro(id, arquivado): Promise<ResultadoConfiguracao<Terceiro>>`

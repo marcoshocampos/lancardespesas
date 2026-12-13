@@ -41,6 +41,12 @@ enum StatusReembolso {
   RECEBIDO
 }
 
+enum DestinoDaParte {
+  MEMBRO
+  CONJUNTO
+  TERCEIRO
+}
+
 model Membro {
   id           String   @id @default(cuid())
   nome         String
@@ -53,6 +59,7 @@ model Membro {
 
   lancamentos Lancamento[]
   rateios     Rateio[]
+  partes      ParteDoLancamento[]
   recorrentes Recorrente[]
 
   @@index([ativo])
@@ -94,6 +101,7 @@ model Terceiro {
   criadoEm  DateTime @default(now())
 
   lancamentos Lancamento[]
+  partes      ParteDoLancamento[]
 }
 
 model Lancamento {
@@ -107,8 +115,6 @@ model Lancamento {
   parcelaFinal    Int?
   escopo          EscopoLancamento
   meioPagamento   MeioPagamento?
-  // O codigo nao le mais: so e gravado para a volta ao deploy anterior mostrar os nomes.
-  devedorNome     String?
   // RECEBIDO e legado: nao grave nem leia. Devolvido e por parcela (Parcela.reembolsoRecebido).
   statusReembolso StatusReembolso?
   versao          Int              @default(1)
@@ -132,6 +138,7 @@ model Lancamento {
   recorrente Recorrente? @relation(fields: [recorrenteId], references: [id])
   parcelas   Parcela[]
   rateios    Rateio[]
+  partes     ParteDoLancamento[]
 
   @@unique([recorrenteId, competenciaRecorrente])
   @@index([deletadoEm])
@@ -186,6 +193,34 @@ model Rateio {
   membro       Membro     @relation(fields: [membroId], references: [id])
 
   @@unique([lancamentoId, membroId])
+}
+
+model ParteDoLancamento {
+  id            String         @id @default(cuid())
+  ordem         Int
+  valorCentavos Int
+  destino       DestinoDaParte
+
+  lancamentoId String
+  // A coerencia entre destino e os dois ids e da gravacao: o banco nao confere.
+  membroId     String?
+  terceiroId   String?
+
+  lancamento Lancamento      @relation(fields: [lancamentoId], references: [id], onDelete: Cascade)
+  membro     Membro?         @relation(fields: [membroId], references: [id])
+  terceiro   Terceiro?       @relation(fields: [terceiroId], references: [id])
+  recebidas  ParteRecebida[]
+
+  @@unique([lancamentoId, ordem])
+  @@index([terceiroId])
+}
+
+model ParteRecebida {
+  numero  Int
+  parteId String
+  parte   ParteDoLancamento @relation(fields: [parteId], references: [id], onDelete: Cascade)
+
+  @@id([parteId, numero])
 }
 
 model Fatura {

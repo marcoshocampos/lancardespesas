@@ -69,12 +69,12 @@ describe.skipIf(!podeDestruir)('terceiro no banco', () => {
     await prisma.lancamento.update({
       where: { id: resultado.id },
       data: {
-        devedorNome,
         statusReembolso: extras.comum ? null : 'PENDENTE',
         ...(extras.criadoEm ? { criadoEm: extras.criadoEm } : {}),
         ...(extras.deletadoEm ? { deletadoEm: extras.deletadoEm } : {}),
       },
     });
+    await prisma.$executeRaw`UPDATE "Lancamento" SET "devedorNome" = ${devedorNome} WHERE id = ${resultado.id}`;
     return resultado.id;
   }
 

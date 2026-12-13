@@ -51,13 +51,12 @@ export type ResultadoEdicao = ResultadoGravacao | RecusaTotal;
 
 export type ResultadoCriacao = { ok: true; id: string } | RecusaTravada;
 
-// devedorNome ainda e gravado para a volta ao deploy anterior; o codigo nao le mais.
-type TerceiroResolvido = { terceiroId: string | null; devedorNome: string | null };
+type TerceiroResolvido = { terceiroId: string | null };
 
-const SEM_TERCEIRO: TerceiroResolvido = { terceiroId: null, devedorNome: null };
+const SEM_TERCEIRO: TerceiroResolvido = { terceiroId: null };
 
-function terceiroDoOriginal(original: { terceiroId: string | null; devedorNome: string | null }): TerceiroResolvido {
-  return { terceiroId: original.terceiroId, devedorNome: original.devedorNome };
+function terceiroDoOriginal(original: { terceiroId: string | null }): TerceiroResolvido {
+  return { terceiroId: original.terceiroId };
 }
 
 function camposDeReembolso(ehReembolso: boolean, terceiro: TerceiroResolvido) {
@@ -70,14 +69,13 @@ async function terceiroDaEntrada(db: ClienteBanco, entrada: EntradaLancamento): 
   if (!entrada.ehReembolso) return SEM_TERCEIRO;
   const nome = nomeDoTerceiro(entrada.terceiroNome ?? '');
   if (nome === '') throw new Error('Reembolso sem terceiro: diga quem vai devolver.');
-  const terceiro = await resolverTerceiro(db, nome);
-  return { terceiroId: terceiro.id, devedorNome: terceiro.nome };
+  return { terceiroId: (await resolverTerceiro(db, nome)).id };
 }
 
 async function terceiroPrevisto(db: ClienteBanco, entrada: EntradaLancamento): Promise<TerceiroResolvido | null> {
   if (!entrada.ehReembolso) return SEM_TERCEIRO;
   const achado = await acharTerceiro(db, entrada.terceiroNome ?? '');
-  return achado ? { terceiroId: achado.id, devedorNome: achado.nome } : null;
+  return achado ? { terceiroId: achado.id } : null;
 }
 
 async function competenciaBaseDe(db: ClienteBanco, entrada: EntradaLancamento): Promise<string> {
@@ -230,7 +228,6 @@ async function separar(
       numeroParcelas: original.numeroParcelas,
       escopo: original.escopo,
       meioPagamento: original.meioPagamento,
-      devedorNome: original.devedorNome,
       terceiroId: original.terceiroId,
       statusReembolso: original.statusReembolso,
       contaId: original.contaId,
@@ -270,7 +267,7 @@ function semMudanca(
   if (faixaNova.inicial !== alcance.inicial || faixaNova.final !== alcance.final) return false;
 
   const campos = camposGravaveis(efetiva, terceiro);
-  const chaves = (Object.keys(campos) as (keyof typeof campos)[]).filter((chave) => chave !== 'devedorNome');
+  const chaves = Object.keys(campos) as (keyof typeof campos)[];
   if (!chaves.every((chave) => campos[chave] === original[chave])) return false;
 
   return (

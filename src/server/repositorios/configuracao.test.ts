@@ -250,7 +250,6 @@ describe.skipIf(!podeDestruir)('repositorio de configuracao', () => {
         .competencia;
       const linha = (await carregarLinhasDaGrade(competencia)).find((l) => l.lancamentoId === resultado.id);
       expect(linha?.terceiroNome).toBe('Fulana de Tal');
-      expect((await prisma.lancamento.findUniqueOrThrow({ where: { id: resultado.id } })).devedorNome).toBe('Fulana');
     });
   });
 });
