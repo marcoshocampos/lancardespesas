@@ -664,3 +664,52 @@ inteiro é o botão que minimiza ou abre.
 cadastro, depois da descrição, como `presente 03/10 - Fulana`, com o selo *a receber* ao lado. É só
 exibição: a descrição gravada não muda, a linha conferida risca o nome junto, e a descrição longa
 continua quebrando em duas linhas, sem reticências. Renomear o terceiro em Configurações muda a linha. Sem terceiro, a linha fica como era.
+
+## 16. Compra dividida
+
+Uma compra pode ser **dividida em partes**: a conta do restaurante de R$ 300,00 paga no cartão,
+dos quais R$ 100,00 são de vocês, R$ 100,00 da Fulana e R$ 100,00 da Beltrana; ou uma compra que
+vocês dividem 70/30. Desenho em
+[`2026-12-13-compra-dividida-design.md`](specs/2026-12-13-compra-dividida-design.md).
+
+- **A compra continua sendo um lançamento só**, e a fatura soma o valor inteiro. Descrição,
+  categoria, conta, data, parcelas e faixa são da compra, não da parte.
+- **No mínimo duas partes**, cada uma com valor em R$ maior que zero e um destino: Nardy, Nick,
+  Conjunto (rateado 50/50) ou um terceiro do cadastro. **Um destino não se repete** (o terceiro,
+  pela chave).
+- **A soma das partes fecha com o valor digitado**, na mesma unidade: o total quando se digitou o
+  total, a parcela quando se digitou a parcela.
+- **70/30 entre vocês** são duas partes, uma para cada um. Não existe rateio diferente de 50/50.
+- **Quem adiantou.** Com parte de terceiro, a compra diz quem adiantou o dinheiro: Nardy, Nick ou
+  Conjunto. As partes de terceiros aparecem na seção dele e no *A receber por ‹pessoa›*. Sem parte
+  de terceiro, a compra é gravada como Conjunto, e isso não é lido.
+- **Estorno e recorrente não se dividem.**
+
+### A fatia de cada parte
+
+O que aparece num mês é a **fatia** da parte na parcela: a parcela na proporção do valor da parte
+sobre a soma das partes, truncada, com a sobra de centavos na **primeira** parte. A soma das
+fatias é sempre a parcela, e o *Somado* não muda. R$ 300,00 em 3x, em três partes de R$ 100,00:
+cada parcela de R$ 100,00 se divide em 33,34 + 33,33 + 33,33.
+
+### Onde cada parte aparece
+
+- **Despesas:** uma linha por parte, na seção do destino; a de terceiro, na seção de quem
+  adiantou, com o nome dele depois da descrição. A linha mostra a fatia e a marca *parte de R$
+  X*, com a parcela inteira. Clicar abre a compra inteira. A marca de conferido é por parte.
+- **Resumo:** cada parte entra no total do seu destino; a de terceiro, no *A receber* de quem
+  adiantou.
+- **A receber de terceiros:** cada parte de terceiro no grupo do seu terceiro, com a fatia. O
+  *Recebido* é **por parte e por parcela**: Fulana devolver não marca Beltrana.
+- **Gráficos:** só as partes de vocês, na categoria da compra.
+- **Busca:** uma linha por compra, que casa pelo nome de qualquer terceiro e mostra *a receber
+  de Fulana e Beltrana*.
+
+### Editar, excluir e restaurar
+
+As partes seguem os alcances da seção 2: *todas* muda as partes da compra; *esta e as seguintes*
+dá as partes novas só ao pedaço novo; *só esta* muda só o valor de uma parcela, e as partes
+daquele pedaço acompanham na mesma proporção. **O recebido acompanha o terceiro e a parcela**:
+quem continua na compra guarda o seu; quem sai, perde. Dividir um reembolso leva o recebido para
+a parte do terceiro, e desfazer a divisão o traz de volta. Mudar as partes num mês travado é
+recusado. Excluir e restaurar levam a compra inteira.

@@ -170,14 +170,13 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
   const comTerceiro = async (id: string) =>
     prisma.lancamento.findUniqueOrThrow({ where: { id }, include: { terceiro: true } });
 
-  it('liga o reembolso a um terceiro novo, com o nome aparado, e grava o texto junto', async () => {
+  it('liga o reembolso a um terceiro novo, com o nome aparado', async () => {
     const id = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: '  Tia   Cida  ' });
 
     const salvo = await comTerceiro(id);
     expect(salvo.statusReembolso).toBe('PENDENTE');
     expect(salvo.terceiro?.nome).toBe('Tia Cida');
     expect(salvo.terceiro?.chave).toBe('tia cida');
-    expect(salvo.devedorNome).toBe('Tia Cida');
   });
 
   it('reusa o terceiro de outra grafia do mesmo nome', async () => {
@@ -185,7 +184,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const segundo = await criarOk({ ...entrada(), ehReembolso: true, terceiroNome: 'tia cída' });
 
     expect((await comTerceiro(segundo)).terceiroId).toBe((await comTerceiro(primeiro)).terceiroId);
-    expect((await comTerceiro(segundo)).devedorNome).toBe('Tia Cida');
     expect(await prisma.terceiro.count()).toBe(1);
   });
 
@@ -223,7 +221,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const salvo = await comTerceiro(id);
     expect(salvo.statusReembolso).toBeNull();
     expect(salvo.terceiroId).toBeNull();
-    expect(salvo.devedorNome).toBeNull();
     expect(await prisma.terceiro.count()).toBe(0);
   });
 
@@ -236,7 +233,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     const salvo = await comTerceiro(id);
     expect(salvo.statusReembolso).toBeNull();
     expect(salvo.terceiroId).toBeNull();
-    expect(salvo.devedorNome).toBeNull();
     expect(await prisma.terceiro.count()).toBe(1);
   });
 
@@ -324,7 +320,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
 
   it('so esta muda o valor de um reembolso antigo sem terceiro sem exigir o nome', async () => {
     const id = await criarOk({ ...entrada(), numeroParcelas: 3, ehReembolso: true, terceiroNome: 'Tia Cida' });
-    await prisma.lancamento.update({ where: { id }, data: { terceiroId: null, devedorNome: null } });
+    await prisma.lancamento.update({ where: { id }, data: { terceiroId: null } });
 
     const resultado = await editarLancamento(
       id,
@@ -1046,7 +1042,7 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
       terceiroNome: 'Tia Cida',
     };
     const id = await criarOk(reembolso);
-    await prisma.lancamento.update({ where: { id }, data: { devedorNome: 'tia cida' } });
+    await prisma.$executeRaw`UPDATE "Lancamento" SET "devedorNome" = 'tia cida' WHERE id = ${id}`;
     const antes = await fotografia();
 
     const resultado = await editarLancamento(id, 1, reembolso, 'ESTA_E_SEGUINTES', 3);

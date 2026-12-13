@@ -48,6 +48,7 @@ Funções puras. Argumentos entram, valor sai. **Nada de Prisma, `fetch`, `Date.
 | `recorrencia.ts` | A data da recorrente e a triagem do que falta lançar, puras | [dominio.md#recorrenciats](api/dominio.md#recorrenciats) |
 | `terceiro.ts` | Quem vai devolver um reembolso é cadastro: o nome aparado, a chave sem acento e sem caixa que decide se dois nomes são o mesmo, e o que acontece com o nome digitado | [dominio.md#terceirots](api/dominio.md#terceirots) |
 | `a-receber.ts` | O agrupamento da seção *A receber de terceiros*: um grupo por terceiro, em ordem alfabética, *Sem terceiro* por último, com o aberto e o total de cada um | [dominio.md#a-receberts](api/dominio.md#a-receberts) |
+| `partes.ts` | A compra dividida: a fatia de cada parte na parcela, a validação das partes e o desdobramento de uma parcela em itens para o Resumo, a grade, o A receber e os gráficos | [dominio.md#partests](api/dominio.md#partests) |
 | `busca.ts` | A busca por texto ou valor, sem acento, e o mês para onde o clique leva | [dominio.md#buscats](api/dominio.md#buscats) |
 | `graficos.ts` | As três agregações dos gráficos, puras | [dominio.md#graficosts](api/dominio.md#graficosts) |
 | `totais.ts` | A matriz de pessoas por contas, reproduzindo a planilha; `totalComReembolso` é o `Cabe a` mais o `A receber` de cada pessoa, por conta e na coluna Total | [dominio.md#totaists](api/dominio.md#totaists) |
@@ -207,6 +208,8 @@ de um componente de servidor viver dentro de um de cliente sem virar prop serial
 | `dialogo-exclusao.tsx` | **sim** | A confirmação de exclusão, desenhada — não o `window.confirm` do navegador — com o alcance e o texto do que sai |
 | `barra-busca.tsx` | não | A busca: um formulário GET para o próprio Despesas, com `q` |
 | `resultados-busca.tsx` | não | Os resultados de todos os meses, um por **lançamento**, no lugar da grade |
+| `partes-do-painel.ts` | não | As partes do painel: o estado da lista, a soma e o totalizador, a conversão entre o que se digita e as `ParteDigitada` |
+| `partes-da-compra.tsx` | **sim** | A lista de partes do painel (a lista controlada), o totalizador e o *Quem adiantou* |
 
 Os dois estados vazios da grade são de propósito: mês sem lançamento nenhum e filtro de conta
 que não bateu com nada têm causas diferentes, e a saída de um é lançar, a do outro é limpar o
@@ -399,7 +402,8 @@ Cada uma custou uma rodada de correção nesta base. Estão aqui para não custa
 
 1. **A grade mostra parcela, não lançamento.** `LinhaGrade.valorCentavos` é o valor da
    parcela; `lancamentoValorCentavos` é o do lançamento. Confundir os dois fez a edição
-   encolher uma compra a cada salvamento: R$ 1.000 em 5x virou R$ 200, depois R$ 40.
+   encolher uma compra a cada salvamento: R$ 1.000 em 5x virou R$ 200, depois R$ 40. Numa compra
+   dividida, cada parcela vira uma linha **por parte**, com a fatia.
 
 2. **O rateio é calculado sobre o valor da parcela.** Um parcelado de conjunto de R$ 101,01
    rateia 101,01 por mês, não o total da compra. O número errado continua plausível.
@@ -749,3 +753,7 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     transação do lançamento, o terceiro se resolve por `upsert` pela chave (`INSERT … ON
     CONFLICT`), em `resolverTerceiro`. Quem precisar de "procura ou cria" dentro de uma gravação
     de lançamento usa o mesmo caminho.
+
+30. **Linha da grade não é mais uma parcela só.** Numa compra dividida, várias linhas têm o mesmo
+    `parcelaId`. Chave de React, id de elemento e marca de conferido usam `chaveDaLinha` (ou a
+    parte), nunca o `parcelaId`: com ele, as partes trocam de linha e de foco entre si.

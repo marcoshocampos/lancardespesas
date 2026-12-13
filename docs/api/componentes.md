@@ -94,8 +94,10 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   porque borda e sombra em linha de tabela não desenham igual em todo navegador.
 - **Conferida.** Marca visual guardada no navegador: apaga a linha e risca a descrição e o
   valor. A chave é `chaveDoConferido(lancamentoId, numero)`.
-- O botão de editar leva o id de `idBotaoEditar(parcelaId)`, e o painel o usa como alvo do
+- O botão de editar leva o id de `idBotaoEditar(chaveDaLinha)`, e o painel o usa como alvo do
   foco ao fechar.
+- Linha de parte mostra a marca *parte de R$ X*, com a parcela inteira, e abre a compra inteira
+  no painel.
 
 ## despesas/painel-lancamento.tsx
 
@@ -159,10 +161,11 @@ Id do botão *Novo lançamento* do topo da grade. Constante compartilhada para a
 saírem de sincronia. `botao-flutuante-novo.tsx` o usa para observar se o botão do topo está à
 vista.
 
-### `idBotaoEditar(parcelaId): string`
+### `idBotaoEditar(chaveDaLinha): string`
 
-Id previsível do botão de editar de cada linha, um por parcela. `secao-pessoa.tsx` marca o
-botão com ele, e o painel o usa para achar o alvo do foco quando fecha no modo editar.
+Id previsível do botão de editar de cada linha da grade: uma parcela de compra dividida tem várias. `secao-pessoa.tsx` marca o
+botão com ele, e o painel o usa para achar o alvo do foco quando fecha no modo editar. Pela
+`chaveDaLinha`, e não pelo `parcelaId`: as partes de uma compra dividida dividem a mesma parcela.
 
 ### O formulário
 
@@ -281,6 +284,17 @@ terceiro vem do original, então não há o que avisar nem o que exigir. O nome 
 a marca ligada: desligar e salvar tem que desfazer a ligação no banco, e não deixá-la pendurada
 num lançamento comum.
 
+**A compra dividida.** O botão *Dividir a compra*, embaixo de *Alguém vai devolver*, troca o *De
+quem* e o reembolso pela lista de partes (`PartesDaCompra`): a primeira com o destino de agora e
+o valor inteiro, a segunda vazia. Com parte de terceiro aparece *Quem adiantou*, com
+`name="escopo"`; sem ela, o painel manda `CONJUNTO`. Remover até sobrar uma parte volta ao
+formato sem divisão, com o destino dela (o terceiro volta como reembolso, com quem adiantou no
+*De quem*). Editar uma compra dividida abre a lista com as partes gravadas, de qualquer linha
+dela. Em *só esta* a lista aparece desabilitada, e o painel confere as partes escaladas ao valor
+novo antes de mandar. **A lista é controlada**, e o `<datalist>` dos terceiros vale para o
+reembolso e para as partes. Ver
+[a lista de partes é controlada](../decisoes.md#a-lista-de-partes-é-controlada).
+
 ## despesas/controle-alcance.tsx
 
 Componente de cliente. O alcance de uma edição ou exclusão de parcelado: só a parcela clicada,
@@ -333,10 +347,14 @@ muda número nenhum. Ver
 [a regra](../regras-de-negocio.md#14-marca-de-conferido) e a
 [spec das melhorias da tela](../specs/2026-12-06-melhorias-da-tela-design.md), seção 2.4.
 
-### `chaveDoConferido(lancamentoId, numero): string`
+### `chaveDoConferido(lancamentoId, numero, parte?): string`
 
 A marca é do lançamento e do número da parcela, e não do id da parcela: editar no lugar regera
 as parcelas com ids novos, e a marca tem que sobreviver.
+
+Numa compra dividida, cada parte tem a sua marca: a chave ganha o **destino** da parte
+(`m-‹membro›`, `c`, `t-‹terceiro›`), e não o id dela, porque editar as partes as regrava com
+ids novos. A chave da linha sem divisão não muda, e as marcas já guardadas continuam valendo.
 
 ### `chaveDoArmazenamento(competencia): string`
 
@@ -416,6 +434,44 @@ terceiro e tem um, como em "presente 03/10 - Fulana". É só exibição: a descr
 muda, e o painel de edição continua mostrando descrição e terceiro nos seus campos. O nome vem
 do cadastro de terceiros, então renomear em Configurações muda a linha.
 
+## despesas/partes-do-painel.ts
+
+As linhas da lista de partes do painel, puras e testadas sem tela. Uma `LinhaDaParte` é o que a
+pessoa digitou: `destino` é o id de um membro, `CONJUNTO`, `TERCEIRO` ou `''` (ainda não
+escolhido), e o valor é o texto do campo.
+
+### `lerLinhas(linhas)`
+
+As linhas como o servidor recebe (`ParteDigitada`), ou a recusa *Escolha para quem é cada
+parte.* Valor vazio vira zero, e a validação do domínio recusa com a frase dela.
+
+### `linhasDaDivisao(divisao)`, `partesDaDivisao(divisao)`
+
+A divisão gravada (de `LinhaGrade.divisao`) como linhas do painel, e como partes para conferir
+*só esta*. As linhas abertas de uma divisão usam o id da parte como chave.
+
+### `centavosDoTexto(texto)`, `somaDasLinhas(linhas)`, `temTerceiro(linhas)`, `quemAdiantouDe(valor)`
+
+O valor de um campo (nulo se vazio ou ilegível), a soma para o totalizador, se há parte de
+terceiro (e portanto *Quem adiantou*), e o valor do seletor como `QuemAdiantou`.
+
+### `AVISO_DO_TERCEIRO`, `DESTINO_CONJUNTO`, `DESTINO_TERCEIRO`
+
+Os avisos *Novo* e *Arquivado* do nome do terceiro, que o reembolso e as partes mostram, e os
+dois destinos que não são membro, como o seletor os guarda.
+
+## despesas/partes-da-compra.tsx
+
+### `PartesDaCompra(props)`
+
+A lista de partes: cada linha com o destino, o nome do terceiro (com sugestões e os avisos), o
+valor no campo de app de banco e o botão de remover; *+ Parte* até `MAXIMO_DE_PARTES`; embaixo,
+o totalizador (`resumo`, de `descreverSoma`) e o que impede salvar (`problema`). Controlada: o
+estado é do painel, que decide o que fazer quando sobra uma parte.
+
+- **O nome do terceiro de cada parte não tem `name`**: o painel lê a lista pelo estado, e um
+  `name="terceiroNome"` se misturaria com o do reembolso sem divisão no `FormData`.
+
 ## despesas/dialogo-exclusao.tsx
 
 Componente de cliente. A confirmação de exclusão, desenhada, no lugar do balão cinza do sistema
@@ -424,6 +480,7 @@ da linha, e o `AlertDialog` cuida de abrir sobre a grade, prender o foco e nunca
 clique fora (isso vem de dentro do `AlertDialogContent` do radix, que sempre previne o
 fechamento por interação externa, então não precisa de reforço aqui).
 
+- Excluir uma parte exclui a compra, com todas as partes, e a mensagem diz isso.
 - **O alcance.** A grade mostra a **parcela** (`3/12`), mas excluir age sobre o alcance
   escolhido: uma parcela, ela e as seguintes, ou todas. A mensagem de confirmação soletra
   quais parcelas somem e em qual faixa de meses (`mensagemExclusao`): a `competencia` da grade é
@@ -882,6 +939,7 @@ neste mês e alguém de fora vai devolver, agrupado por terceiro. Recebe `linhas
 [a seção *A receber de terceiros*](../regras-de-negocio.md#a-seção-a-receber-de-terceiros) e a
 decisão em [a seção "A receber" não guarda data](../decisoes.md#a-seção-a-receber-não-guarda-data-e-não-atravessa-meses).
 
+- Item de parte marca a parte (`parteId`) e diz *parte de R$ X* na segunda linha.
 - **Não aparece em mês sem reembolso**, a mesma regra das linhas da matriz: sem nada a receber,
   o *Somado* fecha com a soma dos *Cabe a*, e uma seção vazia permanente sugeriria uma lacuna
   que não existe.
@@ -898,8 +956,11 @@ decisão em [a seção "A receber" não guarda data](../decisoes.md#a-seção-a-
 - **O interruptor é otimista.** `ItemAReceber` guarda `recebido` em estado local e o troca na
   hora; se o servidor recusar (`CONFLITO` ou falha), volta atrás e avisa por `toast`. Sem isso o
   controle fica parado por meio segundo, e a pessoa clica de novo, mandando a marca contrária.
-  Chama `acaoMarcarReembolso` ([`actions/lancamento.ts`](servidor.md#actionslancamentots)) com a
-  `versao` da linha.
+  Chama `acaoMarcarReembolso` ([`actions/lancamento.ts`](servidor.md#actionslancamentots)). A
+  seção guarda, por lançamento, a `versao` que o servidor devolveu e a marca de um interruptor em
+  andamento; cada item manda a maior entre a `versao` da linha e a devolvida. Enquanto um
+  interruptor do lançamento está em andamento, os outros dele ficam desabilitados: as partes da
+  mesma compra dividem a `versao` do lançamento, e a segunda marca mandaria a velha.
 
 ## resumo/trava-fatura.tsx
 

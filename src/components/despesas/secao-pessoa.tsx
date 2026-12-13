@@ -48,7 +48,7 @@ function AcoesLinha({ linha, competencia, travadas, onEditar }: AcoesLinhaProps)
         type="button"
         variant="ghost"
         size="icon-sm"
-        id={idBotaoEditar(linha.parcelaId)}
+        id={idBotaoEditar(linha.chaveDaLinha)}
         onClick={onEditar}
       >
         <Pencil aria-hidden="true" />
@@ -131,6 +131,11 @@ function LinhaDaSecao({
               a receber
             </Badge>
           )}
+          {linha.parte && (
+            <Badge variant="outline" className="font-normal text-tinta-fraca tabular-nums">
+              parte de {formatarBRL(linha.parcelaValorCentavos)}
+            </Badge>
+          )}
         </div>
       </td>
       <td className="px-3 py-2">
@@ -205,11 +210,11 @@ export function SecaoPessoa({
           const anterior = grupo.itens[indice - 1];
           const esmaecida = anterior !== undefined && anterior.linha.dataCompra === item.linha.dataCompra;
           const categoriaCor = categorias.find((c) => c.id === item.linha.categoriaId)?.cor;
-          const chaveConferido = chaveDoConferido(item.linha.lancamentoId, item.linha.numero);
+          const chaveConferido = chaveDoConferido(item.linha.lancamentoId, item.linha.numero, item.linha.parte);
 
           return (
             <LinhaDaSecao
-              key={item.linha.parcelaId}
+              key={item.linha.chaveDaLinha}
               linha={item.linha}
               esmaecida={esmaecida}
               categoriaCor={categoriaCor}

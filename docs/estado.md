@@ -1,9 +1,21 @@
 # Estado do projeto
 
-Atualizado em 2026-12-11. Este arquivo responde "onde paramos" para quem chega agora —
+Atualizado em 2026-12-13. Este arquivo responde "onde paramos" para quem chega agora —
 inclusive uma sessão nova de agente, que não tem memória da conversa anterior.
 
 ## Onde estamos
+
+**Em 2026-12-13 o bloco 3 (compra dividida) entrou na `main`; falta o usuário conferi-lo na tela,
+no Passo 17 de [`verificacao-visual.md`](verificacao-visual.md).**
+Uma compra pode ser dividida em partes, cada uma com o seu destino (Nardy, Nick, Conjunto ou um
+terceiro) e o seu valor; a grade mostra uma linha por parte, o Resumo e os gráficos contam cada
+parte no seu lugar, e o *A receber* marca o devolvido por parte. A migration
+`20261213120000_partes_da_compra` só acrescenta duas tabelas e foi aplicada em produção em
+2026-12-13, **antes** do push. `devedorNome` saiu do `schema.prisma`; a coluna sai do banco numa
+segunda migration, **depois** do push e do Passo 17 de [`verificacao-visual.md`](verificacao-visual.md)
+(ver *`devedorNome` sai em dois tempos* em [`decisoes.md`](decisoes.md)). O desenho está em
+[`specs/2026-12-13-compra-dividida-design.md`](specs/2026-12-13-compra-dividida-design.md), e o
+plano em [`plans/compra-dividida.md`](plans/compra-dividida.md).
 
 **Em 2026-12-11 o código perdeu quase todos os comentários, e o porquê foi para
 [`api/`](api/README.md)**. Ficaram só os avisos que evitam bug,
@@ -31,8 +43,8 @@ bloco 3 só liga o que está sem terceiro, então não repara isso (ver *`devedo
 gravado até o bloco 3* em [`decisoes.md`](decisoes.md)). O desenho está em
 [`specs/2026-12-09-terceiros-como-cadastro-design.md`](specs/2026-12-09-terceiros-como-cadastro-design.md),
 e o roteiro da conferência no Passo 16 de
-[`verificacao-visual.md`](verificacao-visual.md). **O próximo é o bloco 3**, dividir um
-lançamento entre vários terceiros, que também apaga `devedorNome`.
+[`verificacao-visual.md`](verificacao-visual.md). O bloco 3 veio
+em seguida.
 
 **Em 2026-12-09 o bloco 1 (total por pessoa, seções minimizáveis e terceiro na linha) entrou
 na `main` e foi publicado, sem migration**, depois de conferido na tela pelo usuário. O cartão do Resumo e a faixa do Despesas
@@ -155,20 +167,21 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 275 passando e 102 pulados.** Saída literal:
+**`npm test` hoje: 320 passando e 134 pulados.** Saída literal:
 
 ```
- Test Files  21 passed | 6 skipped (27)
-      Tests  275 passed | 102 skipped (377)
+ Test Files  23 passed | 7 skipped (30)
+      Tests  320 passed | 134 skipped (454)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-10**: `375 passed
-(375)` (antes do teste de cobertura de `docs/api/`), os 273 de cima mais os 102 de banco. Ela rodou depois de a branch de teste nova do Neon ser
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-13**: `454 passed
+(454)`, os 320 de cima mais os 134 de banco. Ela rodou depois de a branch de teste nova do Neon ser
 esvaziada pelo procedimento da armadilha 19 de [`arquitetura.md`](arquitetura.md).
 
-Os 102 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em seis
+Os 134 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (14),
-`repositorios/lancamento.test.ts` (63), `repositorios/recorrente.test.ts` (7),
+`repositorios/lancamento.test.ts` (63), `repositorios/partes.test.ts` (32),
+`repositorios/recorrente.test.ts` (7),
 `repositorios/resumo.test.ts` (1) e `repositorios/terceiro.test.ts` (13). Eles rodam com
 `npm run test:banco`; a seção sobre isso está mais abaixo. Ficam fora do `npm test` de
 propósito, para que a suíte rápida continue sem rede e sem banco.

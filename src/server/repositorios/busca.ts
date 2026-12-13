@@ -1,5 +1,6 @@
 import { competenciaDeDestino, correspondeABusca, interpretarBusca } from '@/domain/busca';
 import { faixaDoLancamento } from '@/domain/divisao';
+import { nomesDosTerceiros } from '@/domain/partes';
 import type { Faixa } from '@/domain/parcelamento';
 import { prisma } from '../db';
 
@@ -52,6 +53,10 @@ export async function buscarLancamentos(
       conta: { select: { nome: true } },
       categoria: { select: { nome: true } },
       membro: { select: { nome: true } },
+      partes: {
+        select: { destino: true, terceiro: { select: { nome: true } } },
+        orderBy: { ordem: 'asc' },
+      },
       parcelas: {
         select: { competencia: true, valorCentavos: true, cancelada: true },
         orderBy: { numero: 'asc' },
@@ -60,12 +65,20 @@ export async function buscarLancamentos(
     orderBy: [{ dataCompra: 'desc' }, { criadoEm: 'desc' }],
   });
 
-  const encontrados = lancamentos.filter((l) =>
-    correspondeABusca(busca, {
-      descricao: l.descricao,
-      terceiroNome: l.statusReembolso !== null ? (l.terceiro?.nome ?? null) : null,
-      parcelas: l.parcelas,
-    }),
+  const comTerceiros = lancamentos.map((l) => {
+    const deTerceiros = l.partes.filter((p) => p.destino === 'TERCEIRO');
+    const dividida = l.partes.length > 0;
+    const ehReembolso = dividida ? deTerceiros.length > 0 : l.statusReembolso !== null;
+    const terceiroNome = dividida
+      ? nomesDosTerceiros(deTerceiros.flatMap((p) => (p.terceiro ? [p.terceiro.nome] : [])))
+      : ehReembolso
+        ? (l.terceiro?.nome ?? null)
+        : null;
+    return { ...l, ehReembolso, terceiroNome };
+  });
+
+  const encontrados = comTerceiros.filter((l) =>
+    correspondeABusca(busca, { descricao: l.descricao, terceiroNome: l.terceiroNome, parcelas: l.parcelas }),
   );
 
   return {
@@ -83,8 +96,8 @@ export async function buscarLancamentos(
         categoriaNome: l.categoria.nome,
         membroNome: l.membro?.nome ?? null,
         escopo: l.escopo,
-        ehReembolso: l.statusReembolso !== null,
-        terceiroNome: l.statusReembolso !== null ? (l.terceiro?.nome ?? null) : null,
+        ehReembolso: l.ehReembolso,
+        terceiroNome: l.terceiroNome,
         primeiraCompetencia: ativas[0] ?? null,
         ultimaCompetencia: ativas[ativas.length - 1] ?? null,
         competenciaDestino: competenciaDeDestino(ativas, competenciaDeOrigem),

@@ -16,6 +16,7 @@ export type CampoValorProps = {
   disabled?: boolean | undefined;
   className?: string | undefined;
   'aria-describedby'?: string | undefined;
+  onMudar?: ((texto: string) => void) | undefined;
 };
 
 /**
@@ -30,20 +31,25 @@ export type CampoValorProps = {
  *
  * Colar substitui o campo inteiro: e um valor de extrato, nao um pedaco dele.
  */
-export function CampoValor({ valorInicial, permitirNegativo, className, ...campo }: CampoValorProps) {
+export function CampoValor({ valorInicial, permitirNegativo, className, onMudar, ...campo }: CampoValorProps) {
   const [texto, setTexto] = useState(valorInicial === null ? '' : formatarValorDoCampo(valorInicial));
+
+  function mudar(proximo: string) {
+    setTexto(proximo);
+    onMudar?.(proximo);
+  }
 
   function colar(evento: ClipboardEvent<HTMLInputElement>) {
     evento.preventDefault();
     const lido = lerColagem(evento.clipboardData.getData('text'), permitirNegativo);
-    if (lido !== null) setTexto(lido);
+    if (lido !== null) mudar(lido);
   }
 
   return (
     <Input
       {...campo}
       value={texto}
-      onChange={(evento) => setTexto(normalizarDigitacao(evento.target.value, permitirNegativo))}
+      onChange={(evento) => mudar(normalizarDigitacao(evento.target.value, permitirNegativo))}
       onPaste={colar}
       inputMode="numeric"
       autoComplete="off"

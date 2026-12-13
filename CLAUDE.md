@@ -24,6 +24,7 @@ onde paramos, o que já funciona e qual é a próxima tarefa.
 | [`docs/specs/2026-12-09-total-secoes-e-terceiro-design.md`](docs/specs/2026-12-09-total-secoes-e-terceiro-design.md) | Design do bloco 1: total por pessoa no Resumo, seção do Despesas minimizável e nome do terceiro na linha |
 | [`docs/specs/2026-12-09-terceiros-como-cadastro-design.md`](docs/specs/2026-12-09-terceiros-como-cadastro-design.md) | Design do bloco 2: o terceiro como cadastro, o A receber agrupado por terceiro, e a migration que liga os nomes de hoje |
 | [`docs/specs/2026-12-11-comentarios-e-docs-api-design.md`](docs/specs/2026-12-11-comentarios-e-docs-api-design.md) | Design da limpeza de comentários: o que fica no código, o formato de `docs/api/` e o verificador |
+| [`docs/specs/2026-12-13-compra-dividida-design.md`](docs/specs/2026-12-13-compra-dividida-design.md) | Design do bloco 3: a compra dividida em partes, a fatia de cada parte e a saída do `devedorNome` |
 | [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md) | Comportamento detalhado e casos de borda |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Onde cada coisa mora no código, camada por camada, e as armadilhas já conhecidas |
 | [`docs/api/`](docs/api/README.md) | O contrato e o porquê de cada export, um arquivo por camada |
@@ -51,6 +52,9 @@ Termos em português, usados tanto na conversa quanto no código. Não traduza.
 - **Lançamento** — a compra ou despesa registrada, uma vez.
 - **Parcela** — a fração de um lançamento que cai numa competência. Lançamento à vista tem
   uma parcela. É a parcela que aparece na grade do mês, nunca o lançamento.
+- **Parte** — numa compra dividida, o pedaço do valor que é de um destino: Nardy, Nick, o
+  Conjunto ou um terceiro. Só a compra dividida tem partes. O que aparece num mês é a fatia da
+  parte na parcela.
 - **Fatura** — a soma das parcelas de uma conta de cartão numa competência, conferida contra
   o valor real do extrato.
 - **Reembolso** — lançamento que alguém de fora vai devolver. Está na fatura, mas fora dos
@@ -92,7 +96,7 @@ Quebrar qualquer um destes é bug, não escolha de estilo.
 - **Commits** em português, no imperativo, explicando o porquê e não o quê.
 - **Testes** com Vitest no domínio, cobrindo os casos de borda de
   [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md). Playwright só nos fluxos críticos.
-  `npm test` roda 275 sem banco nem rede; `npm run test:banco` roda os 377, contra a branch de
+  `npm test` roda 320 sem banco nem rede; `npm run test:banco` roda os 454, contra a branch de
   teste do Neon em `DATABASE_URL_TESTE`. **Nunca ligue `TESTE_DESTRUTIVO=1` à mão** — a suíte
   apaga todo lançamento que encontra, e o runner existe para que apontá-la para produção não
   seja possível.

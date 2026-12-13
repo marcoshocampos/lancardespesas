@@ -12,6 +12,16 @@ describe('chaves', () => {
     expect(chaveDoConferido('lanc1', 3)).toBe('lanc1:3');
   });
 
+  it('numa parte, acrescenta o destino, e nao o id da parte', () => {
+    expect(chaveDoConferido('lanc1', 3, { destino: 'TERCEIRO', membroId: null, terceiroId: 't1' })).toBe('lanc1:3:t-t1');
+    expect(chaveDoConferido('lanc1', 3, { destino: 'MEMBRO', membroId: 'a', terceiroId: null })).toBe('lanc1:3:m-a');
+    expect(chaveDoConferido('lanc1', 3, { destino: 'CONJUNTO', membroId: null, terceiroId: null })).toBe('lanc1:3:c');
+  });
+
+  it('sem parte, a chave de sempre', () => {
+    expect(chaveDoConferido('lanc1', 3, null)).toBe('lanc1:3');
+  });
+
   it('guarda uma lista por competencia', () => {
     expect(chaveDoArmazenamento('2026-12')).toBe('lancardespesas:conferidos:2026-12');
   });

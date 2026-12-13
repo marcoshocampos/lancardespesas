@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import type { DestinoDaParte } from '@/domain/partes';
 
-export function chaveDoConferido(lancamentoId: string, numero: number): string {
-  return `${lancamentoId}:${numero}`;
+type ParteConferida = { destino: DestinoDaParte; membroId: string | null; terceiroId: string | null };
+
+// Pelo destino, e nao pelo id da parte: editar as partes troca os ids e apagaria as marcas.
+export function chaveDoConferido(lancamentoId: string, numero: number, parte?: ParteConferida | null): string {
+  const base = `${lancamentoId}:${numero}`;
+  if (!parte) return base;
+  if (parte.destino === 'MEMBRO') return `${base}:m-${parte.membroId ?? ''}`;
+  if (parte.destino === 'TERCEIRO') return `${base}:t-${parte.terceiroId ?? ''}`;
+  return `${base}:c`;
 }
 
 export function chaveDoArmazenamento(competencia: string): string {

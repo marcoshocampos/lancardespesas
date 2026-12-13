@@ -76,10 +76,13 @@ A compra ou despesa registrada, uma vez. É a parcela, e não ele, que aparece n
 - `terceiroId`: quem vai devolver, e só sobrevive junto com `statusReembolso`: desligar a marca
   apaga o terceiro, porque deixar a ligação gravada produziria um lançamento comum apontando
   para quem devia, que reapareceria do nada se alguém religasse a marca.
-- `devedorNome`: texto livre de antes do cadastro de terceiros. O código não lê mais; grava nele
-  o nome do terceiro só para a volta ao deploy anterior continuar mostrando os nomes. Sai numa
-  migration do bloco 3 (ver
-  [`devedorNome` continua gravado](../decisoes.md#devedornome-continua-gravado-até-o-bloco-3)).
+- Na compra **dividida** (com `partes`), `statusReembolso` e `terceiroId` ficam nulos: quem é
+  reembolso são as partes de terceiros. `escopo` e `membroId` dizem **quem adiantou** o dinheiro
+  delas; numa divisão só do casal, a gravação grava `CONJUNTO`.
+- `devedorNome`: saiu do `schema.prisma` no bloco 3, e o código não o lê nem o grava. A coluna
+  continua no banco, nula em todo lançamento criado desde então, até a migration de remoção, que
+  roda depois do push do bloco 3 (ver o
+  [design da compra dividida, 5.2](../specs/2026-12-13-compra-dividida-design.md#52-duas-migrations-em-dois-momentos)).
 - `versao`: o lock otimista; toda gravação faz `WHERE versao = ?` e soma 1.
 - `deletadoEm`: nada é apagado de verdade; a lixeira é `deletadoEm` preenchido.
 - `recorrenteId` e `competenciaRecorrente`: de qual recorrente e de qual competência este
@@ -117,6 +120,32 @@ O valor de cada cota é calculado por [`ratear`](dominio.md#ratearvalorcentavos-
 leitura, sobre o valor **da parcela**
 ([decisão](../decisoes.md#o-rateio-é-calculado-sobre-o-valor-da-parcela)). `percentual` é o
 único `Float` do schema e não é dinheiro. O par `(lancamentoId, membroId)` é único.
+
+### `ParteDoLancamento`
+
+Uma parte de uma compra dividida. Só a compra dividida tem partes, no mínimo duas; a compra sem
+divisão não ganha linha aqui e vale como uma parte única de 100%. Apagar o lançamento apaga as
+partes (`Cascade`).
+
+- `ordem`: a posição no painel, a partir de 0. A sobra de centavos da fatia vai para a de menor
+  ordem. O par `(lancamentoId, ordem)` é único.
+- `valorCentavos`: o valor da parte, na mesma unidade do valor digitado da compra (o total ou a
+  parcela). A soma das partes fecha com ele.
+- `destino`, `membroId`, `terceiroId`: `MEMBRO` tem `membroId`; `TERCEIRO` tem `terceiroId`;
+  `CONJUNTO` não tem nenhum. O banco não confere isso: a gravação confere (ver
+  [`validarPartes`](dominio.md#validarpartespartes-valorcentavos-adiantou-string--null)).
+- A **fatia** de uma parte numa parcela não é gravada: sai de
+  [`fatiasDaParcela`](dominio.md#fatiasdaparcelavalorparcela-valores-centavos) na leitura.
+
+### `ParteRecebida`
+
+O terceiro de uma parte já devolveu a parcela `numero`. Existir a linha é ter sido devolvido. A
+chave é o par `(parteId, numero)`, e apagar a parte apaga as marcas (`Cascade`). O recebido da
+compra sem divisão continua em `Parcela.reembolsoRecebido`.
+
+### `DestinoDaParte`
+
+`MEMBRO`, `CONJUNTO` e `TERCEIRO`.
 
 ### `Fatura`
 
@@ -280,7 +309,8 @@ Três coisas valem para as gravações:
 - **Dividir não passa pela barreira.** `separar` cria o lançamento do pedaço com os mesmos campos
   e **move** as linhas da faixa, trocando só o `lancamentoId`: id, número, valor e competência
   ficam, então nada do que a fatura mostra muda. Com `deletadoEm` preenchido é a exclusão de um
-  pedaço, que nasce na lixeira. A marca de recorrente não é copiada, porque o par é único no
+  pedaço, que nasce na lixeira. Copia também as partes, com a mesma ordem. Leva junto o recebido de cada parte
+  nas parcelas que move. A marca de recorrente não é copiada, porque o par é único no
   banco e copiá-la derrubaria a transação. Ver
   [linha movida não passa pela barreira](../decisoes.md#linha-movida-não-passa-pela-barreira).
 
@@ -307,6 +337,10 @@ O que a tela manda para criar e editar.
   gravação o resolve num terceiro do cadastro, criando-o se o nome é novo
   ([`resolverTerceiro`](#resolverterceirodb-nome-promiseterceirogravado)). Sem `ehReembolso`, é
   ignorado.
+- `partes`: a divisão da compra, como o painel manda
+  ([`ParteDigitada`](dominio.md#destinodaparte-partedigitada-partedacompra-quemadiantou)). Com
+  partes, `ehReembolso` e `terceiroNome` são ignorados, e `escopo` e `membroId` dizem quem
+  adiantou; sem parte de terceiro, a gravação grava `CONJUNTO`. Recorrente não manda partes.
 - `recorrenteId` e `competenciaRecorrente`: a recorrente e a competência de onde o lançamento
   nasceu. Só `lancarRecorrentes` preenche, e o esquema da action não tem estes campos, então a
   tela não consegue forjar a marca. Vão no **mesmo** `create`, nunca num update depois: entre os
@@ -323,7 +357,7 @@ quer justamente o da lixeira).
 
 ### `criarLancamento(entrada): Promise<ResultadoCriacao>`
 
-Cria o lançamento, as parcelas e, em `CONJUNTO`, o rateio.
+Cria o lançamento, as parcelas, as partes (numa compra dividida) e o rateio, que sai em `CONJUNTO` e também quando alguma parte é Conjunto.
 
 - **Regra:** grava exatamente as parcelas da faixa `parcelaInicial` a `numeroParcelas`; as de
   antes não existem e por isso não passam pela barreira. A competência base vem de
@@ -331,7 +365,11 @@ Cria o lançamento, as parcelas e, em `CONJUNTO`, o rateio.
   ([`competenciaDeCartao`](dominio.md#competenciats)), externa pelo mês do pagamento. O rateio é
   50/50 entre os membros ativos, na ordem de `criadoEm`. `membroId` só vale em `PESSOAL`. Com
   `ehReembolso`, o status é `PENDENTE` e o terceiro é resolvido **depois** das recusas, para uma
-  fatura travada não deixar terceiro órfão no cadastro.
+  fatura travada não deixar terceiro órfão no cadastro. Com `partes`, valida primeiro, por
+  [`validarPartes`](dominio.md#validarpartespartes-valorcentavos-adiantou-string--null), e
+  resolve o terceiro de cada parte pela chave, com *upsert*, só depois da barreira, como o
+  terceiro do reembolso. Grava as partes na ordem recebida e o rateio 50/50 quando quem adiantou,
+  ou alguma parte, é Conjunto.
 - **Por quê:** a criação não lê nem apaga parcela nenhuma, porque um lançamento que acabou de
   nascer não tem filho; cada ida ao Neon custa uns 45 ms, e foi isso que cortou a criação de 10
   consultas para 6. Ver
@@ -339,8 +377,9 @@ Cria o lançamento, as parcelas e, em `CONJUNTO`, o rateio.
 - **Recusa:** `FATURA_TRAVADA`, se alguma parcela a gravar cai em fatura travada da conta.
 - **Lança:** `Conta de cartao sem dia de fechamento: <nome>`, para cartão sem fechamento (sem
   `competenciaManual`);
-  `Reembolso sem terceiro: diga quem vai devolver.`, para reembolso sem nome; e o erro do Prisma
-  para conta inexistente.
+  `Reembolso sem terceiro: diga quem vai devolver.`, para reembolso sem nome; a frase de
+  `validarPartes`, e `Recorrente nao gera compra dividida.`; o painel confere antes, então do
+  servidor é a defesa; e o erro do Prisma para conta inexistente.
 
 ### `editarLancamento(id, versao, entrada, alcance = 'TODAS', numero?): Promise<ResultadoEdicao>`
 
@@ -353,7 +392,17 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   versão sobe), as de depois viram um lançamento separado, e o alcance vira um lançamento novo
   com a entrada nova e as parcelas regeradas. É isso que deixa editar dezembro com novembro
   travado. As marcas de cada parcela (`cancelada` e `reembolsoRecebido`) são preservadas pelo
-  número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro.
+  número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro (dividir um
+  reembolso o leva para a parte, como descrito adiante). As partes são
+  da compra e seguem os três alcances: *todas* troca as partes; *esta e as seguintes* dá ao
+  pedaço novo as partes novas e deixa as antigas no anterior; *só esta* não lê as partes
+  digitadas: usa as do original, escaladas ao valor novo por
+  [`escalarPartes`](dominio.md#escalarpartespartes-valorcentavos-partedigitada), sem resolver
+  nome. Salvar sem mudança compara também as partes, com o terceiro procurado sem criar. **O recebido acompanha o terceiro e o número da parcela.**
+  Continua o recebido de quem continua na compra, e sai o de quem saiu. Dividir um reembolso leva
+  o recebido de cada parcela para a parte do mesmo terceiro, e desfazer a divisão o traz de volta
+  para a parcela. O reembolso que segue inteiro guarda o recebido mesmo trocando o terceiro, como
+  antes das partes.
 - **"Só esta":** a tela só pode mudar o valor. Todo o resto vem do original, a Fatura inclusive
   (recalculada da própria linha), e o terceiro é o do original, nulo inclusive; assim a tela não
   forja outra mudança mandando campos a mais, e exigir o nome travaria o valor de um reembolso
@@ -364,9 +413,7 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   não tem volta, e sem isso abrir uma parcela do meio e salvar deixava três lançamentos. Em
   `NO_LUGAR` continua regravando, como sempre: ali não há pedaço que nasça. O terceiro é só
   *previsto* ([`acharTerceiro`](#acharterceirodb-nome-promiseterceirogravado--null), sem criar
-  nada): nome novo conta como mudança. O
-  `devedorNome` fica fora da comparação: é cópia do nome do terceiro, e quem diz se o terceiro
-  mudou é o `terceiroId`. Ver
+  nada): nome novo conta como mudança. Ver
   [salvar sem mudar nada não divide](../decisoes.md#salvar-sem-mudar-nada-não-divide).
 - **A barreira** olha as linhas que saem (as do alcance, onde estão hoje, com a conta de hoje) e
   as que entram (para onde a edição as leva, com a conta nova). Linha movida para o pedaço de
@@ -396,10 +443,13 @@ Manda para a lixeira um lançamento inteiro, ou só parte de um parcelado.
 - **Regra:** `NO_LUGAR` preenche `deletadoEm` e sobe a versão. `DIVIDIR` encolhe o original, move
   as parcelas de depois para um lançamento vivo e as do alcance para um lançamento que **nasce
   excluído**; a lixeira o restaura como qualquer outro. A barreira olha só as linhas que saem
-  dos meses.
+  dos meses. Excluir e restaurar levam a compra inteira, com as partes e o recebido de cada
+  parte.
 - **Recusa:** `CONFLITO` e `FATURA_TRAVADA`.
 
-### `marcarReembolso(id, versao, numero, recebido): Promise<ResultadoGravacao | { ok: false, motivo: 'NAO_E_REEMBOLSO' }>`
+### `marcarReembolso(id, versao, numero, recebido, parteId?): Promise<ResultadoMarca>`
+
+`ResultadoMarca` é `{ ok: true, versao }`, a recusa de conflito ou de fatura, ou `{ ok: false, motivo: 'NAO_E_REEMBOLSO' }`.
 
 Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
 
@@ -408,6 +458,12 @@ Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
   parcela, porque o `id` muda a cada edição. **Não altera valor nenhum:** o lançamento já está
   fora do gasto do casal e dentro do Somado nos dois estados; a marca só responde de quem ainda
   cobrar. Por isso não passa pela barreira de fatura travada.
+- **Retorno:** no sucesso, `versao` é a versão nova do lançamento (a recebida mais 1). As partes de
+  uma compra dividem a versão; quem marca a próxima parte precisa mandar esta, e não a da leitura.
+- **Regra, com `parteId`:** marca a parte de terceiro de uma compra dividida, numa tabela
+  própria (`ParteRecebida`): Fulana devolver não marca Beltrana. O lock é o mesmo, o do
+  lançamento. Parte de outro destino é `NAO_E_REEMBOLSO`; parte que não existe mais (a outra
+  pessoa editou as partes, que ganham id novo) é `CONFLITO`.
 - **Por quê:** o lock otimista continua sendo o do **lançamento**, como em toda gravação dele:
   duas pessoas marcando ao mesmo tempo não podem se sobrescrever em silêncio. Lock e marca vão
   na mesma transação, e separados uma parcela inexistente gastaria a versão sem marcar nada.
@@ -440,19 +496,36 @@ As leituras do mês: o que alimenta o Resumo e a grade do Despesas. Todas descar
 
 ### `LinhaGrade`
 
-Uma parcela na grade do mês. **A grade mostra parcela, nunca lançamento**
-([decisão](../decisoes.md#a-grade-mostra-parcela-nunca-lançamento)).
+Uma parcela na grade do mês, ou, numa compra dividida, **uma parte de uma parcela**. **A grade
+mostra parcela, nunca lançamento** ([decisão](../decisoes.md#a-grade-mostra-parcela-nunca-lançamento)).
 
-- `valorCentavos` é o valor **da parcela**; `lancamentoValorCentavos` é o valor **digitado** na
-  criação do lançamento. Com `origemValor` `TOTAL` os dois divergem, porque a parcela é uma
-  fração. O digitado é o que o formulário de edição precisa reenviar para não encolher o total
-  ao salvar sem mudar nada.
+- `chaveDaLinha` é única na grade: o `parcelaId` na compra sem divisão, `parcelaId:parteId` na
+  dividida, onde várias linhas têm a mesma parcela. É a chave do React, do botão de editar e do
+  controle de alcance da exclusão.
+- `valorCentavos` é o valor **da linha**: a parcela, ou a **fatia** da parte na parcela.
+  `parcelaValorCentavos` é a parcela inteira, igual a `valorCentavos` na compra sem divisão; a
+  marca *parte de R$ X* mostra esse.
+- `lancamentoValorCentavos` é o valor **digitado** na criação do lançamento. Com `origemValor`
+  `TOTAL` ele diverge da parcela, porque a parcela é uma fração. O digitado é o que o formulário
+  de edição precisa reenviar para não encolher o total ao salvar sem mudar nada.
+- Numa linha de parte, `escopo`, `membroId`, `membroNome`, `ehReembolso` e `terceiroNome` são
+  os **da parte** (a seção onde ela aparece): a parte de terceiro vai para a seção de quem
+  adiantou, com o nome do terceiro.
+- `parte` é a parte desta linha (`null` sem divisão); `divisao` é a compra inteira, quem
+  adiantou e todas as partes na ordem gravada, para o painel abrir a compra a partir de
+  qualquer linha.
 - `parcelaInicial` e `parcelaFinal` são a faixa que o lançamento desta linha grava, com
   `parcelaFinal` já resolvido (nulo no banco é `numeroParcelas`): a tela calcula alcance e
   trava com ela.
 - `terceiroNome` é o do cadastro; `null` em lançamento comum e em reembolso antigo, gravado
   antes de o terceiro ser obrigatório, sem nome.
 - `versao` é a do lançamento, para o lock otimista da edição.
+
+### `ParteDaDivisao`, `DivisaoDaCompra`
+
+Tipos. `ParteDaDivisao` é uma parte gravada como a tela a lê: id, destino, membro, terceiro (id
+e nome do cadastro) e o valor **da parte** (o digitado, não a fatia). `DivisaoDaCompra` é o
+escopo e o membro do lançamento, que dizem quem adiantou, e as partes na ordem gravada.
 
 ### `carregarParcelasDaCompetencia(competencia): Promise<ParcelaResumo[]>`
 
@@ -470,6 +543,9 @@ As parcelas do mês no formato que [`calcularResumo`](dominio.md#totaists) conso
   reembolso parcelado é reembolso em todas as parcelas dele. Ver
   [o rateio é calculado sobre o valor da parcela](../decisoes.md#o-rateio-é-calculado-sobre-o-valor-da-parcela)
   e [a sobra de centavos](../decisoes.md#a-sobra-de-centavos-vai-sempre-para-o-mesmo-membro).
+- **Regra:** cada parcela passa por
+  [`itensDoResumo`](dominio.md#itensdoresumocompra-valorparcela-parcelaresumo): a compra dividida
+  entra como um item por parte, com a fatia.
 
 ### `carregarLinhasDaGrade(competencia, contaId?): Promise<LinhaGrade[]>`
 
@@ -478,6 +554,8 @@ número de parcela.
 
 - **Regra:** com `contaId`, só as dessa conta. `terceiroNome` só vem em reembolso: o código
   velho podia desligar a marca e deixar o id do terceiro gravado.
+- **Regra:** a compra dividida dá uma linha por parte em cada parcela, na ordem das partes, pelo
+  [`desdobrarParcela`](dominio.md#desdobrarparcelavalorparcela-partes-adiantou-itemdaparcelap).
 
 ### `LinhaAReceber`
 
@@ -487,6 +565,11 @@ Um reembolso que cai no mês, para a seção *A receber de terceiros*.
 - `membroNome` é quem pagou, `null` em conjunto. `terceiroId` e `terceiroNome` são o terceiro que
   vai devolver, `null` em reembolso antigo sem terceiro.
 - `recebido` é se já devolveram **esta** parcela; num parcelado, cada mês tem o seu.
+- `parteId` é a parte de terceiro desta linha, numa compra dividida (`null` sem divisão); é com
+  ele que a marca de recebido vai para a parte certa. Nela, `valorCentavos` é a **fatia** da
+  parte, e `parcelaValorCentavos`, a parcela inteira, que a segunda linha mostra como *parte de
+  R$ X*.
+- Na parte de terceiro, `escopo` e `membroNome` são os de **quem adiantou**.
 
 ### `carregarReembolsosDaCompetencia(competencia): Promise<LinhaAReceber[]>`
 
@@ -501,6 +584,8 @@ Os reembolsos de terceiro que caem nesta competência.
   do mês nem a chance de desfazer um clique errado. O `recebido` vem da **parcela**: lido do
   lançamento, receber outubro aparecia como recebido em todos os meses do parcelado. Ver
   [a seção *A receber*](../decisoes.md#a-seção-a-receber-não-guarda-data-e-não-atravessa-meses).
+- **Regra:** traz também a compra dividida que tem parte de terceiro, uma linha por parte de
+  terceiro, com o recebido daquela parte naquela parcela (`ParteRecebida`).
 
 ## repositorios/fatura.ts
 
@@ -709,8 +794,7 @@ Grava o nome aparado e a chave que decide quem é a mesma pessoa
 Renomeia, e a chave é recalculada.
 
 - **Regra:** renomear muda o nome em todo lugar, porque os lançamentos apontam para o terceiro.
-  Outra grafia do mesmo nome passa, porque a chave é a do próprio registro. `Lancamento.devedorNome`
-  não é reescrito: só serve à volta ao deploy anterior.
+  Outra grafia do mesmo nome passa, porque a chave é a do próprio registro.
 - **Recusa:** `NOME_DUPLICADO`, `NAO_ENCONTRADO`.
 
 ### `arquivarTerceiro(id, arquivado): Promise<ResultadoConfiguracao<Terceiro>>`
@@ -844,6 +928,9 @@ Busca por texto ou por valor em todo lançamento não excluído.
   devolve `null`) responde `{ itens: [], total: 0 }` sem consultar o banco. A ordem é por
   `dataCompra` e depois `criadoEm`, da mais nova para a mais antiga. `competenciaDeOrigem` é o
   mês que o Despesas estava mostrando, e decide para qual parcela de um parcelado o clique leva.
+- **Regra:** na compra dividida, `terceiroNome` são os nomes dos terceiros das partes juntos por
+  [`nomesDosTerceiros`](dominio.md#nomesdosterceirosnomes-string--null), e casa por qualquer um;
+  `ehReembolso` é ter parte de terceiro. Continua uma linha por compra.
 
 ## repositorios/graficos.ts
 
@@ -864,6 +951,9 @@ Todas as parcelas visíveis, de todas as competências, com a categoria (nome e 
   incomodar, o caminho é agregar no banco com `groupBy`, não fatiar a leitura. Um ranking com
   *Terceiros* no topo mentiria sobre onde o dinheiro deles foi, e por isso os três gráficos
   falam de "gasto do casal", e não de "o que passou no cartão".
+- **Regra:** na compra dividida, o valor é o das partes do casal
+  ([`valorDoCasal`](dominio.md#valordocasalvalorparcela-partes-centavos)); a parcela cujas partes
+  são todas de terceiros fica fora.
 
 ## actions/lancamento.ts
 
@@ -909,15 +999,16 @@ Exclui por [`excluirLancamento`](#excluirlancamentoid-versao-alcance--todas-nume
 com `alcance` e `numero` validados como na edição. Revalida `/despesas`. Devolve `ok`, `CONFLITO`
 ou `FATURA_TRAVADA`.
 
-### `acaoMarcarReembolso(dados): Promise<ResultadoGravacao | NAO_E_REEMBOLSO>`
+### `acaoMarcarReembolso(dados): Promise<ResultadoMarca>`
 
 Marca a parcela de um reembolso como devolvida (ou desfaz) por
-[`marcarReembolso`](#marcarreembolsoid-versao-numero-recebido-promiseresultadogravacao---ok-false-motivo-nao_e_reembolso-).
+[`marcarReembolso`](#marcarreembolsoid-versao-numero-recebido-parteid-promiseresultadomarca).
 
-- **Regra:** `dados` é `{ id, versao, numero, recebido }`, com `numero` da parcela: o recebido é
-  de cada mês, e não do lançamento inteiro. Só revalida, e só quando grava, `/resumo` (que mostra
+- **Regra:** `dados` é `{ id, versao, numero, recebido, parteId? }`, com `numero` da parcela: o
+  recebido é de cada mês, e não do lançamento inteiro. `parteId` marca a parte de terceiro de uma
+  compra dividida. Só revalida, e só quando grava, `/resumo` (que mostra
   a lista) e `/despesas` (que mostra o selo de reembolso na linha).
-- **Devolve à tela:** `ok`, `CONFLITO` ou `NAO_E_REEMBOLSO`.
+- **Devolve à tela:** `ok` (com a `versao` nova do lançamento), `CONFLITO` ou `NAO_E_REEMBOLSO`.
 
 ### `acaoRestaurarLancamento(id, versao): Promise<ResultadoGravacao>`
 
