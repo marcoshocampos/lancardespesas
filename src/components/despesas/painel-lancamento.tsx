@@ -287,9 +287,9 @@ function Formulario({
   const valorDaCompra = centavosDoTexto(valorTexto) ?? 0;
   const adiantouDoPainel = quemAdiantouDe(terceiroNaDivisao ? adiantou : DESTINO_CONJUNTO);
   const lidas = partes ? lerLinhas(partes) : null;
-  const resumoDasPartes = partes ? descreverSoma(somaDasLinhas(partes), valorDaCompra) : '';
+  const resumoDasPartes = partes && !soValor ? descreverSoma(somaDasLinhas(partes), valorDaCompra) : '';
   const problemaAgora =
-    lidas === null ? null : lidas.ok ? problemaDasPartes(lidas.partes, valorDaCompra, adiantouDoPainel) : lidas.erro;
+    lidas === null || soValor ? null : lidas.ok ? problemaDasPartes(lidas.partes, valorDaCompra, adiantouDoPainel) : lidas.erro;
 
   function linhaVazia(): LinhaDaParte {
     return { chave: crypto.randomUUID(), destino: '', terceiroNome: '', valorTexto: '' };
@@ -309,7 +309,6 @@ function Formulario({
     setPartes((atuais) => (atuais ? [...atuais, nova] : atuais));
   }
 
-  // Sobrou uma parte: o painel volta ao formato sem divisao, com o destino dela.
   function mudarPartes(novas: LinhaDaParte[]) {
     const [unica] = novas;
     if (novas.length !== 1 || !unica) {

@@ -1054,11 +1054,22 @@ e da conferência na tela: antes do push, o código no ar ainda a grava. A segun
 `ligar_terceiros()` uma última vez, apaga a coluna e apaga as funções `ligar_terceiros()` e
 `chave_terceiro`.
 
+**Até a segunda migration (`20261213130000_tira_devedor_nome`) ser aplicada, o `schema.prisma` e as
+migrations discordam sobre `devedorNome`**: `prisma migrate dev --create-only` geraria um `DROP
+COLUMN`. Nunca gere migration antes da segunda ser aplicada.
+
 **Os limites da volta pela Vercel:**
 
-- **Para o deploy do bloco 2**, entre o push e a segunda migration: funciona, mas as compras
-  divididas aparecem inteiras no destino de quem adiantou. **Não edite compra dividida nessa
-  volta.**
-- **Para antes do bloco 3, depois da segunda migration: não use.** Aquele código grava
-  `devedorNome`, e toda gravação de reembolso quebra. É a mesma família da proibição de voltar
+- **Para o deploy do bloco 2**, entre o push e a segunda migration: funciona para ler, mas as
+  compras divididas aparecem inteiras no destino de quem adiantou. **Não edite nem exclua compra
+  dividida nessa volta.** A edição no lugar apaga os rateios e só os recria em `CONJUNTO`: uma
+  compra de quem adiantou com parte Conjunto volta ao bloco 3 sem rateio, e
+  `carregarParcelasDaCompetencia` lança "Rateio exige ao menos um membro". Despesas e Resumo
+  quebram em todo mês dessa compra, e o painel não abre para consertar: só SQL resolve. A edição
+  ou a exclusão com alcance deixa pedaços sem partes: compras inteiras de quem adiantou, com a
+  parte do terceiro contada como gasto do casal.
+- **Para antes do bloco 3, depois da segunda migration: não use, não há volta ao bloco 2.** Sem a
+  coluna `devedorNome`, toda leitura de `Lancamento` quebra: o Prisma seleciona todo escalar do
+  schema, e com isso a grade, `lerOriginal` e a lixeira falham, e não só a gravação de reembolso. É
+  a mesma família da proibição de voltar
   para antes da trava por parcela (ver a armadilha 25 de [`arquitetura.md`](arquitetura.md)).

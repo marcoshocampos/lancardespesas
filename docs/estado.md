@@ -166,20 +166,20 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 320 passando e 133 pulados.** Saída literal:
+**`npm test` hoje: 320 passando e 134 pulados.** Saída literal:
 
 ```
  Test Files  23 passed | 7 skipped (30)
-      Tests  320 passed | 133 skipped (453)
+      Tests  320 passed | 134 skipped (454)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-13**: `453 passed
-(453)`, os 320 de cima mais os 133 de banco. Ela rodou depois de a branch de teste nova do Neon ser
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-13**: `454 passed
+(454)`, os 320 de cima mais os 134 de banco. Ela rodou depois de a branch de teste nova do Neon ser
 esvaziada pelo procedimento da armadilha 19 de [`arquitetura.md`](arquitetura.md).
 
-Os 133 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete
+Os 134 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (14),
-`repositorios/lancamento.test.ts` (63), `repositorios/partes.test.ts` (31),
+`repositorios/lancamento.test.ts` (63), `repositorios/partes.test.ts` (32),
 `repositorios/recorrente.test.ts` (7),
 `repositorios/resumo.test.ts` (1) e `repositorios/terceiro.test.ts` (13). Eles rodam com
 `npm run test:banco`; a seção sobre isso está mais abaixo. Ficam fora do `npm test` de

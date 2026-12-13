@@ -19,8 +19,8 @@ reconhece o outro.
   definido no banco, não decidido pela ordem de cadastro.
 - **Confere a fatura** contra o valor do extrato e fecha o mês, deixando-o somente-leitura.
 - **Separa reembolso de terceiro**: entra na fatura, porque o dinheiro saiu do cartão, e sai
-  do gasto do casal, porque alguém vai devolver, e divide
-  uma compra em partes, quando cada um paga a sua.
+  do gasto do casal, porque alguém vai devolver.
+- **Divide uma compra em partes**, quando cada um paga a sua.
 - **Lança as recorrentes por clique**: assinatura e conta fixa aparecem como pendentes no mês,
   e só viram lançamento quando alguém confirma.
 - **Mostra gráficos**: evolução mês a mês, ranking por categoria e a projeção do que as
@@ -84,7 +84,7 @@ npm run dev
 npm run test:banco
 ```
 
-Roda os 453, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
+Roda os 454, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
 criada só para isso — **a suíte apaga todo lançamento que encontra**. O runner se recusa a
 rodar se essa variável faltar ou se apontar para o mesmo endpoint da `DATABASE_URL`.
 

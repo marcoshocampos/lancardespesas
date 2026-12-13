@@ -8,8 +8,32 @@ import { formatarBRL } from '@/domain/money';
 import { acaoMarcarReembolso } from '@/server/actions/lancamento';
 import type { LinhaAReceber } from '@/server/repositorios/resumo';
 
+type Sincronia = {
+  versaoDe: (linha: LinhaAReceber) => number;
+  irmaoEmAndamento: (linha: LinhaAReceber) => boolean;
+  comecou: (lancamentoId: string) => void;
+  terminou: (lancamentoId: string, versao: number | null) => void;
+};
+
 export function SecaoAReceber({ linhas }: { linhas: LinhaAReceber[] }) {
+  // As partes de uma compra dividem a versao: sem isto, o segundo toque rapido manda a versao velha.
+  const [emAndamento, setEmAndamento] = useState<ReadonlyMap<string, number>>(new Map());
+  const [versoes, setVersoes] = useState<ReadonlyMap<string, number>>(new Map());
+
   if (linhas.length === 0) return null;
+
+  const sincronia: Sincronia = {
+    versaoDe: (linha) => Math.max(linha.versao, versoes.get(linha.lancamentoId) ?? 0),
+    irmaoEmAndamento: (linha) => (emAndamento.get(linha.lancamentoId) ?? 0) > 0,
+    comecou: (lancamentoId) =>
+      setEmAndamento((atual) => new Map(atual).set(lancamentoId, (atual.get(lancamentoId) ?? 0) + 1)),
+    terminou: (lancamentoId, versao) => {
+      setEmAndamento((atual) => new Map(atual).set(lancamentoId, Math.max(0, (atual.get(lancamentoId) ?? 0) - 1)));
+      if (versao !== null) {
+        setVersoes((atual) => new Map(atual).set(lancamentoId, Math.max(versao, atual.get(lancamentoId) ?? 0)));
+      }
+    },
+  };
 
   const total = linhas.reduce((acc, l) => acc + l.valorCentavos, 0);
   const aberto = linhas.filter((l) => !l.recebido).reduce((acc, l) => acc + l.valorCentavos, 0);
@@ -28,7 +52,7 @@ export function SecaoAReceber({ linhas }: { linhas: LinhaAReceber[] }) {
 
       <div className="mt-3 space-y-4">
         {agruparPorTerceiro(linhas).map((grupo) => (
-          <GrupoAReceber key={grupo.terceiroId ?? 'sem-terceiro'} grupo={grupo} />
+          <GrupoAReceber key={grupo.terceiroId ?? 'sem-terceiro'} grupo={grupo} sincronia={sincronia} />
         ))}
       </div>
     </section>
@@ -52,7 +76,7 @@ function chaveDoItem(linha: LinhaAReceber): string {
   return `${linha.lancamentoId}-${linha.numero}-${linha.parteId ?? 'inteira'}`;
 }
 
-function GrupoAReceber({ grupo }: { grupo: GrupoDoTerceiro<LinhaAReceber> }) {
+function GrupoAReceber({ grupo, sincronia }: { grupo: GrupoDoTerceiro<LinhaAReceber>; sincronia: Sincronia }) {
   const idTitulo = `a-receber-de-${grupo.terceiroId ?? 'sem-terceiro'}`;
 
   return (
@@ -68,33 +92,38 @@ function GrupoAReceber({ grupo }: { grupo: GrupoDoTerceiro<LinhaAReceber> }) {
 
       <ul className="divide-y divide-borda-suave">
         {grupo.linhas.map((linha) => (
-          <ItemAReceber key={chaveDoItem(linha)} linha={linha} />
+          <ItemAReceber key={chaveDoItem(linha)} linha={linha} sincronia={sincronia} />
         ))}
       </ul>
     </section>
   );
 }
 
-function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
+function ItemAReceber({ linha, sincronia }: { linha: LinhaAReceber; sincronia: Sincronia }) {
   // Otimista: sem isso o controle fica parado e a pessoa clica de novo, mandando a marca contraria.
   const [recebido, setRecebido] = useState(linha.recebido);
   const [pendente, iniciar] = useTransition();
 
+  const bloqueado = pendente || sincronia.irmaoEmAndamento(linha);
   const idRotulo = `a-receber-${chaveDoItem(linha)}`;
   const dono = linha.escopo === 'CONJUNTO' ? 'Conjunto' : (linha.membroNome ?? 'sem pessoa');
 
   function alternar(proximo: boolean) {
     setRecebido(proximo);
+    sincronia.comecou(linha.lancamentoId);
     iniciar(async () => {
+      let versaoNova: number | null = null;
       try {
         const resultado = await acaoMarcarReembolso({
           id: linha.lancamentoId,
-          versao: linha.versao,
+          versao: sincronia.versaoDe(linha),
           numero: linha.numero,
           recebido: proximo,
           ...(linha.parteId !== null ? { parteId: linha.parteId } : {}),
         });
-        if (!resultado.ok) {
+        if (resultado.ok) {
+          versaoNova = resultado.versao;
+        } else {
           setRecebido(!proximo);
           toast.error(
             resultado.motivo === 'CONFLITO'
@@ -105,6 +134,8 @@ function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
       } catch {
         setRecebido(!proximo);
         toast.error('Não foi possível marcar.');
+      } finally {
+        sincronia.terminou(linha.lancamentoId, versaoNova);
       }
     });
   }
@@ -140,7 +171,7 @@ function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
           <Switch
             checked={recebido}
             onCheckedChange={alternar}
-            disabled={pendente}
+            disabled={bloqueado}
             aria-labelledby={idRotulo}
           />
         </span>

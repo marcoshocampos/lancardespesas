@@ -369,5 +369,10 @@ aplicada. Use só os lançamentos e os terceiros de teste deste passo, nunca uma
 - [ ] Busque *beltrana*: a compra aparece uma vez, *a receber de Teste Fulana e Teste Beltrana*.
 - [ ] Crie *Teste 70/30*, R$ 100,00, dividida em Nardy R$ 70,00 e Nick R$ 30,00: uma linha em
       cada seção, sem *Quem adiantou*.
-- [ ] Exclua os dois lançamentos de teste, **todas as parcelas**, e arquive *Teste Fulana* e
+- [ ] Crie *Teste parcelado*, R$ 100,00 em 3x no cartão, dividida entre duas partes de R$ 50,00
+      (uma Conjunto, outra Terceiro *Teste Fulana*). Em cada mês, a primeira parte fica com a
+      sobra de centavos e a soma das duas partes é a parcela, sem diferença de centavo.
+- [ ] Edite *Teste parcelado* numa parcela do meio, com **esta e as seguintes**, mudando as
+      partes: os meses anteriores continuam com as partes antigas e os seguintes mostram as novas.
+- [ ] Exclua os lançamentos de teste, **todas as parcelas**, e arquive *Teste Fulana* e
       *Teste Beltrana* em Configurações.

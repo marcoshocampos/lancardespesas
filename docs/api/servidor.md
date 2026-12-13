@@ -80,7 +80,7 @@ A compra ou despesa registrada, uma vez. É a parcela, e não ele, que aparece n
   reembolso são as partes de terceiros. `escopo` e `membroId` dizem **quem adiantou** o dinheiro
   delas; numa divisão só do casal, a gravação grava `CONJUNTO`.
 - `devedorNome`: saiu do `schema.prisma` no bloco 3, e o código não o lê nem o grava. A coluna
-  continua no banco, nula em todo lançamento gravado desde então, até a migration de remoção, que
+  continua no banco, nula em todo lançamento criado desde então, até a migration de remoção, que
   roda depois do push do bloco 3 (ver o
   [design da compra dividida, 5.2](../specs/2026-12-13-compra-dividida-design.md#52-duas-migrations-em-dois-momentos)).
 - `versao`: o lock otimista; toda gravação faz `WHERE versao = ?` e soma 1.
@@ -357,7 +357,7 @@ quer justamente o da lixeira).
 
 ### `criarLancamento(entrada): Promise<ResultadoCriacao>`
 
-Cria o lançamento, as parcelas e, em `CONJUNTO`, o rateio.
+Cria o lançamento, as parcelas, as partes (numa compra dividida) e o rateio, que sai em `CONJUNTO` e também quando alguma parte é Conjunto.
 
 - **Regra:** grava exatamente as parcelas da faixa `parcelaInicial` a `numeroParcelas`; as de
   antes não existem e por isso não passam pela barreira. A competência base vem de
@@ -447,7 +447,9 @@ Manda para a lixeira um lançamento inteiro, ou só parte de um parcelado.
   parte.
 - **Recusa:** `CONFLITO` e `FATURA_TRAVADA`.
 
-### `marcarReembolso(id, versao, numero, recebido, parteId?): Promise<ResultadoGravacao | { ok: false, motivo: 'NAO_E_REEMBOLSO' }>`
+### `marcarReembolso(id, versao, numero, recebido, parteId?): Promise<ResultadoMarca>`
+
+`ResultadoMarca` é `{ ok: true, versao }`, a recusa de conflito ou de fatura, ou `{ ok: false, motivo: 'NAO_E_REEMBOLSO' }`.
 
 Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
 
@@ -456,6 +458,8 @@ Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
   parcela, porque o `id` muda a cada edição. **Não altera valor nenhum:** o lançamento já está
   fora do gasto do casal e dentro do Somado nos dois estados; a marca só responde de quem ainda
   cobrar. Por isso não passa pela barreira de fatura travada.
+- **Retorno:** no sucesso, `versao` é a versão nova do lançamento (a recebida mais 1). As partes de
+  uma compra dividem a versão; quem marca a próxima parte precisa mandar esta, e não a da leitura.
 - **Regra, com `parteId`:** marca a parte de terceiro de uma compra dividida, numa tabela
   própria (`ParteRecebida`): Fulana devolver não marca Beltrana. O lock é o mesmo, o do
   lançamento. Parte de outro destino é `NAO_E_REEMBOLSO`; parte que não existe mais (a outra
@@ -557,7 +561,8 @@ número de parcela.
 
 Um reembolso que cai no mês, para a seção *A receber de terceiros*.
 
-- `valorCentavos` é o valor **da parcela**, e não o do lançamento: é o que cai neste mês.
+- `valorCentavos` é o valor **da parcela**, e não o do lançamento: é o que cai neste mês. Numa
+  compra dividida é a **fatia da parte**.
 - `membroNome` é quem pagou, `null` em conjunto. `terceiroId` e `terceiroNome` são o terceiro que
   vai devolver, `null` em reembolso antigo sem terceiro.
 - `recebido` é se já devolveram **esta** parcela; num parcelado, cada mês tem o seu.
@@ -998,7 +1003,7 @@ ou `FATURA_TRAVADA`.
 ### `acaoMarcarReembolso(dados): Promise<ResultadoGravacao | NAO_E_REEMBOLSO>`
 
 Marca a parcela de um reembolso como devolvida (ou desfaz) por
-[`marcarReembolso`](#marcarreembolsoid-versao-numero-recebido-promiseresultadogravacao---ok-false-motivo-nao_e_reembolso-).
+[`marcarReembolso`](#marcarreembolsoid-versao-numero-recebido-parteid-promiseresultadomarca).
 
 - **Regra:** `dados` é `{ id, versao, numero, recebido }`, com `numero` da parcela: o recebido é
   de cada mês, e não do lançamento inteiro. Só revalida, e só quando grava, `/resumo` (que mostra

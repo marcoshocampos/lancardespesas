@@ -66,7 +66,6 @@ type ParteResolvida = {
   terceiroId: string | null;
 };
 
-// Quem recebe a compra: o terceiro do reembolso inteiro, ou as partes da compra dividida.
 type Destinos = { terceiroId: string | null; partes: ParteResolvida[] };
 
 const SEM_DESTINOS: Destinos = { terceiroId: null, partes: [] };
@@ -237,7 +236,7 @@ function recusa(travada: Trava): RecusaTravada {
   return { ok: false, motivo: 'FATURA_TRAVADA', travada };
 }
 
-async function conflito(db: ClienteBanco, id: string): Promise<ResultadoGravacao> {
+async function conflito(db: ClienteBanco, id: string): Promise<{ ok: false; motivo: 'CONFLITO'; atual: unknown }> {
   const atual = await db.lancamento.findUnique({ where: { id } });
   return { ok: false, motivo: 'CONFLITO', atual };
 }
@@ -259,7 +258,7 @@ function lerOriginal(db: ClienteBanco, id: string) {
 type Marcas = {
   cancelados: ReadonlySet<number>;
   recebidos: ReadonlySet<number>;
-  // O recebido acompanha o terceiro: so volta na parte, ou no reembolso inteiro, do mesmo terceiro.
+  // So o mapa por terceiro: o recebido so volta na parte, ou no reembolso inteiro, do mesmo terceiro.
   recebidosPorTerceiro: ReadonlyMap<string, ReadonlySet<number>>;
 };
 
@@ -653,7 +652,10 @@ export async function excluirLancamento(
   });
 }
 
-type ResultadoMarca = ResultadoGravacao | { ok: false; motivo: 'NAO_E_REEMBOLSO' };
+type ResultadoMarca =
+  | { ok: true; versao: number }
+  | Exclude<ResultadoGravacao, { ok: true }>
+  | { ok: false; motivo: 'NAO_E_REEMBOLSO' };
 
 async function marcarParte(
   tx: ClienteBanco,
@@ -689,7 +691,7 @@ async function marcarParte(
   } else {
     await tx.parteRecebida.deleteMany({ where: { parteId, numero } });
   }
-  return { ok: true };
+  return { ok: true, versao: versao + 1 };
 }
 
 export async function marcarReembolso(
@@ -726,7 +728,7 @@ export async function marcarReembolso(
     if (marcadas.count === 0) {
       throw new Error(`Lancamento ${id} nao tem parcela ${numero}`);
     }
-    return { ok: true };
+    return { ok: true, versao: versao + 1 };
   });
 }
 

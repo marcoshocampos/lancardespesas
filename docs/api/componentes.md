@@ -163,7 +163,7 @@ vista.
 
 ### `idBotaoEditar(chaveDaLinha): string`
 
-Id previsível do botão de editar de cada linha, um por parcela. `secao-pessoa.tsx` marca o
+Id previsível do botão de editar de cada linha da grade: uma parcela de compra dividida tem várias. `secao-pessoa.tsx` marca o
 botão com ele, e o painel o usa para achar o alvo do foco quando fecha no modo editar. Pela
 `chaveDaLinha`, e não pelo `parcelaId`: as partes de uma compra dividida dividem a mesma parcela.
 

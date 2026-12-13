@@ -223,11 +223,17 @@ coluna. Como o campo sai do `schema.prisma` já neste bloco, os testes de banco 
 
 - **Para o deploy do bloco 2**, entre o push e a segunda migration: as compras divididas aparecem
   inteiras no destino de quem adiantou, porque aquele código não conhece as partes. **Não edite
-  compra dividida nessa volta.** Se o valor mudar, as fatias continuam somando a parcela (2.1), e
-  o painel pede para acertar as partes na próxima edição.
-- **Para antes do bloco 3, depois da segunda migration**: quebra a gravação de reembolso, porque
-  aquele código grava `devedorNome`. Fica registrado em [`decisoes.md`](../decisoes.md), ao lado
-  da proibição que já existe para antes da trava por parcela.
+  nem exclua compra dividida nessa volta.** A edição no lugar apaga os rateios e só os recria em
+  `CONJUNTO`; uma compra de quem adiantou com parte Conjunto volta ao bloco 3 sem rateio, e a
+  leitura do mês lança "Rateio exige ao menos um membro": Despesas e Resumo quebram em todo mês
+  dessa compra, e só SQL conserta. Editar ou excluir com alcance deixa pedaços sem partes, com a
+  parte do terceiro contada como gasto do casal. Se só o valor mudar, as fatias continuam somando
+  a parcela (2.1), e o painel pede para acertar as partes na próxima edição.
+- **Para antes do bloco 3, depois da segunda migration**: não há volta ao bloco 2. Sem a coluna
+  `devedorNome`, toda leitura de `Lancamento` do bloco 2 quebra (o Prisma seleciona todo escalar
+  do schema): a grade, `lerOriginal` e a lixeira, e não só a gravação de reembolso. Fica
+  registrado em [`decisoes.md`](../decisoes.md), ao lado da proibição que já existe para antes da
+  trava por parcela.
 
 ## 6. Onde mora no código
 

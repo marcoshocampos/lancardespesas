@@ -87,7 +87,6 @@ describe.skipIf(!podeDestruir)('compra dividida', () => {
 
   type ParteDireta = { destino: 'MEMBRO' | 'CONJUNTO' | 'TERCEIRO'; valorCentavos: number; membroId?: string; terceiro?: string };
 
-  // Grava as partes direto no banco, como a gravacao com partes (Tarefa 4) gravaria.
   async function dividirDireto(lancamentoId: string, partes: ParteDireta[]): Promise<string[]> {
     const ids: string[] = [];
     for (const [ordem, parte] of partes.entries()) {
@@ -504,12 +503,28 @@ describe.skipIf(!podeDestruir)('compra dividida', () => {
       const id = await criarOk(jantar());
       const fulana = await parteDe(id, 'Fulana');
 
-      expect(await marcarReembolso(id, 1, 1, true, fulana.id)).toEqual({ ok: true });
+      expect(await marcarReembolso(id, 1, 1, true, fulana.id)).toEqual({ ok: true, versao: 2 });
       expect(await recebidasDe(id, 'Fulana')).toEqual([1]);
       expect(await recebidasDe(id, 'Beltrana')).toEqual([]);
 
-      expect(await marcarReembolso(id, 2, 1, false, fulana.id)).toEqual({ ok: true });
+      expect(await marcarReembolso(id, 2, 1, false, fulana.id)).toEqual({ ok: true, versao: 3 });
       expect(await recebidasDe(id, 'Fulana')).toEqual([]);
+    });
+
+    it('devolve a versao nova, e com ela a parte irma marca em seguida', async () => {
+      const id = await criarOk(jantar());
+      const fulana = await parteDe(id, 'Fulana');
+      const beltrana = await parteDe(id, 'Beltrana');
+
+      const primeira = await marcarReembolso(id, 1, 1, true, fulana.id);
+      if (!primeira.ok) throw new Error('primeira marcacao recusada');
+      const segunda = await marcarReembolso(id, primeira.versao, 1, true, beltrana.id);
+
+      expect(segunda.ok).toBe(true);
+      const gravada = (await prisma.lancamento.findUniqueOrThrow({ where: { id } })).versao;
+      expect(primeira.versao).toBe(2);
+      expect(segunda.ok && segunda.versao).toBe(gravada);
+      expect(await recebidasDe(id, 'Beltrana')).toEqual([1]);
     });
 
     it('recusa marcar parte que nao e de terceiro, sem gastar a versao', async () => {
