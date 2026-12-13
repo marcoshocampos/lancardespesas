@@ -1,6 +1,7 @@
 // Tudo inventado: nada financeiro de verdade sai do .env e do banco de producao.
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ParteDigitada } from '../src/domain/partes';
 import { prisma } from '../src/server/db';
 import { criarLancamento, type EntradaLancamento } from '../src/server/repositorios/lancamento';
 import { acharTerceiro } from '../src/server/repositorios/terceiro';
@@ -10,11 +11,12 @@ const ARQUIVO_IDS = join(import.meta.dirname, '.dados-ficticios-ids.json');
 const C6 = 'conta-c6';
 const EXTERNA = 'conta-externa';
 
-type Semente = Omit<EntradaLancamento, 'contaId' | 'categoriaId' | 'membroId'> & {
+type Semente = Omit<EntradaLancamento, 'contaId' | 'categoriaId' | 'membroId' | 'partes'> & {
   conta: string;
   categoria: string;
   dono: 'A' | 'B' | 'CONJUNTO';
   reembolso?: string;
+  partes?: ({ para: 'A' | 'B' | 'CONJUNTO'; valor: number } | { terceiro: string; valor: number })[];
 };
 
 const SEMENTES: Semente[] = [
@@ -32,6 +34,8 @@ const SEMENTES: Semente[] = [
 
   { descricao: 'boleto do condominio', valorCentavos: 64000, origemValor: 'POR_PARCELA', dataCompra: '2026-08-03', numeroParcelas: 1, escopo: 'CONJUNTO', dono: 'CONJUNTO', conta: EXTERNA, categoria: 'Compra Online' },
 
+  { descricao: 'jantar de aniversario', valorCentavos: 30000, origemValor: 'POR_PARCELA', dataCompra: '2026-08-02', numeroParcelas: 1, escopo: 'PESSOAL', dono: 'A', conta: C6, categoria: 'Presente', partes: [{ para: 'CONJUNTO', valor: 10000 }, { terceiro: 'Fulana', valor: 10000 }, { terceiro: 'Beltrana', valor: 10000 }] },
+  { descricao: 'presente da familia', valorCentavos: 30000, origemValor: 'TOTAL', dataCompra: '2026-07-22', numeroParcelas: 3, escopo: 'CONJUNTO', dono: 'CONJUNTO', conta: C6, categoria: 'Presente', partes: [{ para: 'A', valor: 21000 }, { para: 'B', valor: 9000 }] },
   { descricao: 'estorno livraria', valorCentavos: -8990, origemValor: 'POR_PARCELA', dataCompra: '2026-07-28', numeroParcelas: 1, escopo: 'PESSOAL', dono: 'A', conta: C6, categoria: 'Compra Online' },
 ];
 
@@ -61,6 +65,13 @@ async function criar(): Promise<void> {
   const terceiros: string[] = [];
 
   for (const s of SEMENTES) {
+    const partes = s.partes?.map((p): ParteDigitada =>
+      'terceiro' in p
+        ? { destino: 'TERCEIRO', terceiroNome: p.terceiro, valorCentavos: p.valor }
+        : p.para === 'CONJUNTO'
+          ? { destino: 'CONJUNTO', valorCentavos: p.valor }
+          : { destino: 'MEMBRO', membroId: p.para === 'A' ? membroA.id : membroB.id, valorCentavos: p.valor },
+    );
     const entrada: EntradaLancamento = {
       descricao: s.descricao,
       valorCentavos: s.valorCentavos,
@@ -72,17 +83,24 @@ async function criar(): Promise<void> {
       categoriaId: acharCategoria(s.categoria),
       ...(s.dono === 'CONJUNTO' ? {} : { membroId: s.dono === 'A' ? membroA.id : membroB.id }),
       ...(s.reembolso ? { ehReembolso: true, terceiroNome: s.reembolso } : {}),
+      ...(partes ? { partes } : {}),
     };
 
-    const jaExistia = s.reembolso ? await acharTerceiro(prisma, s.reembolso) : null;
+    const nomes = [
+      ...(s.reembolso ? [s.reembolso] : []),
+      ...(s.partes ?? []).flatMap((p) => ('terceiro' in p ? [p.terceiro] : [])),
+    ];
+    const novos: string[] = [];
+    for (const nome of nomes) if (!(await acharTerceiro(prisma, nome))) novos.push(nome);
+
     const resultado = await criarLancamento(entrada);
     if (!resultado.ok) {
       console.error(`Recusado (${resultado.motivo}): ${s.descricao}`);
       continue;
     }
     ids.push(resultado.id);
-    if (s.reembolso && !jaExistia) {
-      const criado = await acharTerceiro(prisma, s.reembolso);
+    for (const nome of novos) {
+      const criado = await acharTerceiro(prisma, nome);
       if (criado && !terceiros.includes(criado.id)) terceiros.push(criado.id);
     }
   }
@@ -109,7 +127,7 @@ async function limpar(): Promise<void> {
     : { lancamentos: [], terceiros: [], ...(lido as object) };
   const apagados = await prisma.lancamento.deleteMany({ where: { id: { in: ids } } });
   const terceirosApagados = await prisma.terceiro.deleteMany({
-    where: { id: { in: terceiros }, lancamentos: { none: {} } },
+    where: { id: { in: terceiros }, lancamentos: { none: {} }, partes: { none: {} } },
   });
   unlinkSync(ARQUIVO_IDS);
   console.log(`Apagados ${apagados.count} lancamentos ficticios (parcelas e rateios em cascata).`);

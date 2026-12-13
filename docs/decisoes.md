@@ -464,6 +464,18 @@ e continuar sendo reembolso.
 **Não transforme os outros campos em controlados "para ficar consistente".** A inconsistência é
 deliberada e o motivo de cada lado está escrito onde ele vale.
 
+## A lista de partes é controlada
+
+A lista de partes do painel é a **segunda** exceção à regra dos campos não controlados: as linhas
+entram e saem, o destino de cada uma decide se aparece o campo do terceiro, e o totalizador soma
+os valores a cada tecla. Com campos não controlados, remover a linha do meio deixaria o DOM com
+os valores trocados, e o totalizador teria que ler o formulário inteiro a cada tecla. *Quem
+adiantou* acompanha a lista, pelo mesmo motivo do seletor de conta: o painel precisa do valor
+dele ao recolher a divisão.
+
+Os demais campos continuam como estão. O valor de cada parte é o `CampoValor` de sempre, com o
+estado dele, e avisa o painel por `onMudar`.
+
 ## Criar lançamento não apaga filho que não existe
 
 **Onde:** o parâmetro `recemCriado` de `gravarFilhos`, em `repositorios/lancamento.ts`.
@@ -942,9 +954,10 @@ o lançamento ser salvo, e a pessoa que desiste do painel deixa um terceiro órf
 **Onde:** o campo *Quem vai devolver*, em `src/components/despesas/painel-lancamento.tsx`.
 
 As sugestões vêm do `<datalist>` do navegador, e o aviso de *novo* ou *arquivado* lê o que foi
-digitado pelo `onInput`, sem passar a controlar o campo. A exceção da categoria controlada
-(*O seletor de categoria é controlado, e só ele*) continua sendo a única: aquele seletor precisa
-refletir a mudança de escopo de fora, e este campo não depende de nada que não seja ele.
+digitado pelo `onInput`, sem passar a controlar o campo. O seletor de categoria
+(*O seletor de categoria é controlado, e só ele*) e a lista de partes da compra dividida (*A lista de
+partes é controlada*) são as duas exceções: precisam refletir mudança de fora, e este campo não
+depende de nada que não seja ele.
 
 ## `devedorNome` continua gravado até o bloco 3
 
@@ -970,6 +983,8 @@ terceiro.
 
 **Não apague `devedorNome` antes do bloco 3**, nem tire a gravação do texto "porque ninguém mais o
 lê".
+
+**Feito no bloco 3:** ver *`devedorNome` sai em dois tempos*, abaixo.
 
 ## A regra da chave existe duas vezes, no domínio e em SQL
 
@@ -1005,3 +1020,45 @@ arquivado, desarquiva.
 
 **Alternativa descartada:** procurar e, se não achou, criar. Corre bem até dois salvamentos
 simultâneos do mesmo nome, e aí perde o lançamento de um dos dois.
+
+## A compra dividida são partes no lançamento, e não lançamentos irmãos
+
+A compra continua um `Lancamento`, e só a dividida ganha linhas em `ParteDoLancamento`. Duas
+alternativas foram descartadas com o usuário:
+
+- **Lançamentos irmãos ligados por um grupo.** A leitura não mudaria, mas toda gravação viraria
+  gravação em grupo, com N locks e N travas, e as parcelas de cada irmão teriam que derivar das
+  do total para o mês bater com o extrato.
+- **Partes em todo lançamento**, tirando escopo, membro, rateio e terceiro do lançamento. O
+  modelo mais limpo, mas uma migration que reescreve todo lançamento de produção e fecha a volta
+  ao deploy anterior.
+
+## A fatia é proporcional à soma das partes, e calculada na leitura
+
+A fatia de cada parte numa parcela não é gravada: sai de `fatiasDaParcela` na leitura, como a
+cota do rateio. A proporção é sobre **a soma das partes**, e não sobre o valor da compra: se as
+duas coisas divergirem (o código do bloco 2, numa volta pela Vercel, muda o valor de uma compra
+dividida sem saber das partes), cada parcela continua somando certo, e o painel pede para
+acertar as partes na próxima edição. A sobra de centavos vai para a primeira parte, pela mesma
+razão da sobra do rateio.
+
+**Não grave a fatia "para a leitura ficar mais simples".** Gravada, ela teria que ser regravada
+em toda edição de valor, de parcelas e de partes, e divergiria da parcela na primeira que
+esquecesse.
+
+## `devedorNome` sai em dois tempos
+
+O bloco 3 tirou `devedorNome` do `schema.prisma`: o código não o lê nem o grava, e a coluna fica
+nula em todo lançamento novo. **A coluna só sai do banco na segunda migration**, depois do push
+e da conferência na tela: antes do push, o código no ar ainda a grava. A segunda migration chama
+`ligar_terceiros()` uma última vez, apaga a coluna e apaga as funções `ligar_terceiros()` e
+`chave_terceiro`.
+
+**Os limites da volta pela Vercel:**
+
+- **Para o deploy do bloco 2**, entre o push e a segunda migration: funciona, mas as compras
+  divididas aparecem inteiras no destino de quem adiantou. **Não edite compra dividida nessa
+  volta.**
+- **Para antes do bloco 3, depois da segunda migration: não use.** Aquele código grava
+  `devedorNome`, e toda gravação de reembolso quebra. É a mesma família da proibição de voltar
+  para antes da trava por parcela (ver a armadilha 25 de [`arquitetura.md`](arquitetura.md)).

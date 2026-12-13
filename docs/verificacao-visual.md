@@ -342,3 +342,32 @@ criar nem editar reembolso no app publicado nesse meio-tempo.)
       reembolso e veja o aviso *Arquivado: volta para a lista ao salvar*.
 - [ ] Exclua o lançamento de teste, **todas as parcelas**, e deixe *Teste Terceiro 2* arquivado
       (não há como excluir terceiro).
+
+## Passo 17 — Compra dividida
+
+Feito **em produção (Vercel), logo depois do push**, com a primeira migration do bloco 3 já
+aplicada. Use só os lançamentos e os terceiros de teste deste passo, nunca uma linha real.
+
+- [ ] No **Despesas**, crie *Teste jantar*, R$ 300,00, à vista, no cartão. Clique em **Dividir a
+      compra**: a primeira parte vem com o destino de agora e R$ 300,00. Mude-a para Conjunto,
+      R$ 100,00; a segunda para Terceiro, *Teste Fulana*, R$ 100,00; **+ Parte**, Terceiro,
+      *Teste Beltrana*, R$ 100,00. O totalizador acompanha cada tecla (*faltam*, *passou*) e
+      fecha em R$ 300,00 de R$ 300,00. *Quem adiantou* aparece com a primeira parte de terceiro.
+- [ ] Tente salvar com duas partes do mesmo terceiro, e com a soma errada: o painel recusa com a
+      frase certa.
+- [ ] Salve. Aparecem três linhas: uma no Conjunto e duas na seção de quem adiantou, com
+      *Teste jantar - Teste Fulana* e *Teste jantar - Teste Beltrana*, cada uma com R$ 100,00 e
+      a marca *parte de R$ 300,00*. O subtotal de cada seção sobe certo.
+- [ ] O **Somado** da coluna do cartão no Resumo subiu R$ 300,00; o *A receber* de quem adiantou
+      subiu R$ 200,00; o Conjunto, R$ 100,00.
+- [ ] Na seção **A receber de terceiros**, *Teste Fulana* e *Teste Beltrana* aparecem cada uma no
+      seu grupo, com *parte de R$ 300,00*. Marque *Recebido* na Fulana: a Beltrana continua em
+      aberto.
+- [ ] Clique numa das linhas: o painel abre a compra inteira, com as três partes. Remova as
+      partes até sobrar a da Beltrana: o painel volta a *Alguém vai devolver*, com *Teste
+      Beltrana* e quem adiantou no *De quem*. Feche **sem salvar**.
+- [ ] Busque *beltrana*: a compra aparece uma vez, *a receber de Teste Fulana e Teste Beltrana*.
+- [ ] Crie *Teste 70/30*, R$ 100,00, dividida em Nardy R$ 70,00 e Nick R$ 30,00: uma linha em
+      cada seção, sem *Quem adiantou*.
+- [ ] Exclua os dois lançamentos de teste, **todas as parcelas**, e arquive *Teste Fulana* e
+      *Teste Beltrana* em Configurações.
