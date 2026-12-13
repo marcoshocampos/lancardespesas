@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { competenciaBaseDaFatura } from '@/domain/competencia';
 import { MAXIMO_DE_PARCELAS } from '@/domain/divisao';
+import { MAXIMO_DE_PARTES } from '@/domain/partes';
 import { MAXIMO_DO_NOME_DO_TERCEIRO } from '@/domain/terceiro';
 import { auth } from '../auth';
 import {
@@ -14,6 +15,16 @@ import {
   marcarReembolso,
   restaurarLancamento,
 } from '../repositorios/lancamento';
+
+const esquemaParte = z.discriminatedUnion('destino', [
+  z.object({ destino: z.literal('MEMBRO'), membroId: z.string().min(1), valorCentavos: z.number().int() }),
+  z.object({ destino: z.literal('CONJUNTO'), valorCentavos: z.number().int() }),
+  z.object({
+    destino: z.literal('TERCEIRO'),
+    terceiroNome: z.string().trim().max(MAXIMO_DO_NOME_DO_TERCEIRO),
+    valorCentavos: z.number().int(),
+  }),
+]);
 
 const esquema = z
   .object({
@@ -28,6 +39,7 @@ const esquema = z
     membroId: z.string().optional(),
     ehReembolso: z.boolean().optional(),
     terceiroNome: z.string().trim().max(MAXIMO_DO_NOME_DO_TERCEIRO).optional(),
+    partes: z.array(esquemaParte).max(MAXIMO_DE_PARTES).optional(),
     fatura: z.string().regex(/^\d{4}-\d{2}$/).optional(),
     parcelaInicial: z.number().int().min(1).max(MAXIMO_DE_PARCELAS).optional(),
   })

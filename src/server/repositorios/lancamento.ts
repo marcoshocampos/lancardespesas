@@ -8,6 +8,13 @@ import {
   type Alcance,
   type LimitesDeParcelas,
 } from '@/domain/divisao';
+import {
+  escalarPartes,
+  validarPartes,
+  type DestinoDaParte,
+  type ParteDigitada,
+  type QuemAdiantou,
+} from '@/domain/partes';
 import { gerarParcelas, type Faixa, type ParcelaGerada } from '@/domain/parcelamento';
 import { pesosMeioAMeio } from '@/domain/rateio';
 import { nomeDoTerceiro } from '@/domain/terceiro';
@@ -33,6 +40,7 @@ export type EntradaLancamento = {
   parcelaInicial?: number | undefined;
   ehReembolso?: boolean | undefined;
   terceiroNome?: string | undefined;
+  partes?: ParteDigitada[] | undefined;
   // Vao no mesmo create do lancamento: num update separado, um segundo clique geraria a recorrente de novo.
   recorrenteId?: string | undefined;
   competenciaRecorrente?: string | undefined;
@@ -51,31 +59,110 @@ export type ResultadoEdicao = ResultadoGravacao | RecusaTotal;
 
 export type ResultadoCriacao = { ok: true; id: string } | RecusaTravada;
 
-type TerceiroResolvido = { terceiroId: string | null };
+type ParteResolvida = {
+  destino: DestinoDaParte;
+  valorCentavos: number;
+  membroId: string | null;
+  terceiroId: string | null;
+};
 
-const SEM_TERCEIRO: TerceiroResolvido = { terceiroId: null };
+// Quem recebe a compra: o terceiro do reembolso inteiro, ou as partes da compra dividida.
+type Destinos = { terceiroId: string | null; partes: ParteResolvida[] };
 
-function terceiroDoOriginal(original: { terceiroId: string | null }): TerceiroResolvido {
-  return { terceiroId: original.terceiroId };
+const SEM_DESTINOS: Destinos = { terceiroId: null, partes: [] };
+
+function dividida(entrada: EntradaLancamento): boolean {
+  return (entrada.partes?.length ?? 0) > 0;
 }
 
-function camposDeReembolso(ehReembolso: boolean, terceiro: TerceiroResolvido) {
-  if (!ehReembolso) return { statusReembolso: null, ...SEM_TERCEIRO };
-  return { statusReembolso: 'PENDENTE' as const, ...terceiro };
+function quemAdiantou(entrada: EntradaLancamento): QuemAdiantou {
+  return {
+    escopo: entrada.escopo,
+    membroId: entrada.escopo === 'PESSOAL' ? (entrada.membroId ?? null) : null,
+  };
+}
+
+function exigirPartesValidas(entrada: EntradaLancamento): void {
+  if (!dividida(entrada)) return;
+  if (entrada.recorrenteId) throw new Error('Recorrente nao gera compra dividida.');
+  const problema = validarPartes(entrada.partes ?? [], entrada.valorCentavos, quemAdiantou(entrada));
+  if (problema) throw new Error(problema);
+}
+
+function parteSemTerceiro(parte: Exclude<ParteDigitada, { destino: 'TERCEIRO' }>): ParteResolvida {
+  return {
+    destino: parte.destino,
+    valorCentavos: parte.valorCentavos,
+    membroId: parte.destino === 'MEMBRO' ? parte.membroId : null,
+    terceiroId: null,
+  };
+}
+
+function camposDeReembolso(ehReembolso: boolean, terceiroId: string | null) {
+  if (!ehReembolso) return { statusReembolso: null, terceiroId: null };
+  return { statusReembolso: 'PENDENTE' as const, terceiroId };
 }
 
 // Escreve no banco: so chame depois das recusas, senao a fatura travada deixa terceiro orfao.
-async function terceiroDaEntrada(db: ClienteBanco, entrada: EntradaLancamento): Promise<TerceiroResolvido> {
-  if (!entrada.ehReembolso) return SEM_TERCEIRO;
+async function destinosDaEntrada(db: ClienteBanco, entrada: EntradaLancamento): Promise<Destinos> {
+  if (dividida(entrada)) {
+    const partes: ParteResolvida[] = [];
+    for (const parte of entrada.partes ?? []) {
+      partes.push(
+        parte.destino === 'TERCEIRO'
+          ? {
+              destino: 'TERCEIRO',
+              valorCentavos: parte.valorCentavos,
+              membroId: null,
+              terceiroId: (await resolverTerceiro(db, nomeDoTerceiro(parte.terceiroNome))).id,
+            }
+          : parteSemTerceiro(parte),
+      );
+    }
+    return { terceiroId: null, partes };
+  }
+  if (!entrada.ehReembolso) return SEM_DESTINOS;
   const nome = nomeDoTerceiro(entrada.terceiroNome ?? '');
   if (nome === '') throw new Error('Reembolso sem terceiro: diga quem vai devolver.');
-  return { terceiroId: (await resolverTerceiro(db, nome)).id };
+  return { terceiroId: (await resolverTerceiro(db, nome)).id, partes: [] };
 }
 
-async function terceiroPrevisto(db: ClienteBanco, entrada: EntradaLancamento): Promise<TerceiroResolvido | null> {
-  if (!entrada.ehReembolso) return SEM_TERCEIRO;
+// Procura sem criar: null quando algum terceiro digitado ainda nao existe, e a gravacao mudaria algo.
+async function destinosPrevistos(db: ClienteBanco, entrada: EntradaLancamento): Promise<Destinos | null> {
+  if (dividida(entrada)) {
+    const partes: ParteResolvida[] = [];
+    for (const parte of entrada.partes ?? []) {
+      if (parte.destino !== 'TERCEIRO') {
+        partes.push(parteSemTerceiro(parte));
+        continue;
+      }
+      const achado = await acharTerceiro(db, parte.terceiroNome);
+      if (!achado) return null;
+      partes.push({ destino: 'TERCEIRO', valorCentavos: parte.valorCentavos, membroId: null, terceiroId: achado.id });
+    }
+    return { terceiroId: null, partes };
+  }
+  if (!entrada.ehReembolso) return SEM_DESTINOS;
   const achado = await acharTerceiro(db, entrada.terceiroNome ?? '');
-  return achado ? { terceiroId: achado.id } : null;
+  return achado ? { terceiroId: achado.id, partes: [] } : null;
+}
+
+// So esta nao resolve nome: terceiro e partes sao os do original, so com os valores escalados.
+function destinosDoOriginal(original: Original, efetiva: EntradaLancamento): Destinos {
+  const valores = (efetiva.partes ?? []).map((p) => p.valorCentavos);
+  return {
+    terceiroId: original.terceiroId,
+    partes: original.partes.map((p, i) => ({
+      destino: p.destino,
+      valorCentavos: valores[i] ?? p.valorCentavos,
+      membroId: p.membroId,
+      terceiroId: p.terceiroId,
+    })),
+  };
+}
+
+function precisaDeRateio(escopo: 'PESSOAL' | 'CONJUNTO', destinos: Destinos): boolean {
+  return escopo === 'CONJUNTO' || destinos.partes.some((p) => p.destino === 'CONJUNTO');
 }
 
 async function competenciaBaseDe(db: ClienteBanco, entrada: EntradaLancamento): Promise<string> {
@@ -91,18 +178,21 @@ async function competenciaBaseDe(db: ClienteBanco, entrada: EntradaLancamento): 
   return competenciaDeContaExterna(entrada.dataCompra);
 }
 
-function camposGravaveis(entrada: EntradaLancamento, terceiro: TerceiroResolvido) {
+function camposGravaveis(entrada: EntradaLancamento, destinos: Destinos) {
+  const ehDividida = dividida(entrada);
+  const soDoCasal = ehDividida && !destinos.partes.some((p) => p.destino === 'TERCEIRO');
+  const escopo: 'PESSOAL' | 'CONJUNTO' = soDoCasal ? 'CONJUNTO' : entrada.escopo;
   return {
     descricao: entrada.descricao,
     valorCentavos: entrada.valorCentavos,
     origemValor: entrada.origemValor,
     dataCompra: entrada.dataCompra,
     numeroParcelas: entrada.numeroParcelas,
-    escopo: entrada.escopo,
+    escopo,
     contaId: entrada.contaId,
     categoriaId: entrada.categoriaId,
-    membroId: entrada.escopo === 'PESSOAL' ? (entrada.membroId ?? null) : null,
-    ...camposDeReembolso(entrada.ehReembolso === true, terceiro),
+    membroId: escopo === 'PESSOAL' ? (entrada.membroId ?? null) : null,
+    ...camposDeReembolso(entrada.ehReembolso === true && !ehDividida, destinos.terceiroId),
   };
 }
 
@@ -155,7 +245,14 @@ async function conflito(db: ClienteBanco, id: string): Promise<ResultadoGravacao
 function lerOriginal(db: ClienteBanco, id: string) {
   return db.lancamento.findUnique({
     where: { id },
-    include: { parcelas: { orderBy: { numero: 'asc' } }, rateios: true },
+    include: {
+      parcelas: { orderBy: { numero: 'asc' } },
+      rateios: true,
+      partes: {
+        orderBy: { ordem: 'asc' },
+        include: { terceiro: { select: { nome: true } }, recebidas: { select: { numero: true } } },
+      },
+    },
   });
 }
 
@@ -189,12 +286,8 @@ async function gravarParcelas(
   });
 }
 
-async function gravarRateio(
-  db: ClienteBanco,
-  lancamentoId: string,
-  escopo: 'PESSOAL' | 'CONJUNTO',
-): Promise<void> {
-  if (escopo !== 'CONJUNTO') return;
+async function gravarRateio(db: ClienteBanco, lancamentoId: string, precisa: boolean): Promise<void> {
+  if (!precisa) return;
   const membros = await db.membro.findMany({
     where: { ativo: true },
     orderBy: { criadoEm: 'asc' },
@@ -203,6 +296,13 @@ async function gravarRateio(
   const pesos = pesosMeioAMeio(membros.map((m) => m.id));
   await db.rateio.createMany({
     data: pesos.map((p) => ({ lancamentoId, membroId: p.membroId, percentual: p.percentual })),
+  });
+}
+
+async function gravarPartes(db: ClienteBanco, lancamentoId: string, partes: readonly ParteResolvida[]): Promise<void> {
+  if (partes.length === 0) return;
+  await db.parteDoLancamento.createMany({
+    data: partes.map((parte, ordem) => ({ lancamentoId, ordem, ...parte })),
   });
 }
 
@@ -250,15 +350,43 @@ async function separar(
       })),
     });
   }
+  for (const parte of original.partes) {
+    await db.parteDoLancamento.create({
+      data: {
+        lancamentoId: pedaco.id,
+        ordem: parte.ordem,
+        valorCentavos: parte.valorCentavos,
+        destino: parte.destino,
+        membroId: parte.membroId,
+        terceiroId: parte.terceiroId,
+      },
+    });
+  }
   return pedaco.id;
 }
 
 type LinhaComparavel = { numero: number; valorCentavos: number; competencia: string };
 
+function mesmasPartes(gravadas: readonly ParteResolvida[], novas: readonly ParteResolvida[]): boolean {
+  return (
+    gravadas.length === novas.length &&
+    gravadas.every((g, i) => {
+      const n = novas[i];
+      return (
+        n !== undefined &&
+        n.destino === g.destino &&
+        n.valorCentavos === g.valorCentavos &&
+        n.membroId === g.membroId &&
+        n.terceiroId === g.terceiroId
+      );
+    })
+  );
+}
+
 function semMudanca(
   original: Original,
   efetiva: EntradaLancamento,
-  terceiro: TerceiroResolvido,
+  destinos: Destinos,
   alcance: Faixa,
   faixaNova: Faixa,
   saem: readonly LinhaComparavel[],
@@ -266,9 +394,10 @@ function semMudanca(
 ): boolean {
   if (faixaNova.inicial !== alcance.inicial || faixaNova.final !== alcance.final) return false;
 
-  const campos = camposGravaveis(efetiva, terceiro);
+  const campos = camposGravaveis(efetiva, destinos);
   const chaves = Object.keys(campos) as (keyof typeof campos)[];
   if (!chaves.every((chave) => campos[chave] === original[chave])) return false;
+  if (!mesmasPartes(original.partes, destinos.partes)) return false;
 
   return (
     saem.length === entram.length &&
@@ -282,6 +411,16 @@ function semMudanca(
       );
     })
   );
+}
+
+function digitadaDoOriginal(parte: Original['partes'][number]): ParteDigitada {
+  if (parte.destino === 'TERCEIRO') {
+    return { destino: 'TERCEIRO', terceiroNome: parte.terceiro?.nome ?? '', valorCentavos: parte.valorCentavos };
+  }
+  if (parte.destino === 'MEMBRO') {
+    return { destino: 'MEMBRO', membroId: parte.membroId ?? '', valorCentavos: parte.valorCentavos };
+  }
+  return { destino: 'CONJUNTO', valorCentavos: parte.valorCentavos };
 }
 
 function soOValor(original: Original, numero: number, valorCentavos: number): EntradaLancamento {
@@ -299,11 +438,15 @@ function soOValor(original: Original, numero: number, valorCentavos: number): En
     membroId: original.membroId ?? undefined,
     ehReembolso: original.statusReembolso !== null,
     competenciaManual: avancarCompetencia(linha.competencia, -(numero - 1)),
+    ...(original.partes.length > 0
+      ? { partes: escalarPartes(original.partes.map(digitadaDoOriginal), valorCentavos) }
+      : {}),
   };
 }
 
 export async function criarLancamento(entrada: EntradaLancamento): Promise<ResultadoCriacao> {
   return prisma.$transaction(async (tx) => {
+    exigirPartesValidas(entrada);
     const competenciaBase = await competenciaBaseDe(tx, entrada);
     const faixa: Faixa = { inicial: entrada.parcelaInicial ?? 1, final: entrada.numeroParcelas };
     const parcelas = gerarParcelas(paraParcelamento(entrada, competenciaBase), faixa);
@@ -311,11 +454,12 @@ export async function criarLancamento(entrada: EntradaLancamento): Promise<Resul
     const travada = await travaEntre(tx, entrada.contaId, entrada.numeroParcelas, parcelas);
     if (travada) return recusa(travada);
 
-    const terceiro = await terceiroDaEntrada(tx, entrada);
+    const destinos = await destinosDaEntrada(tx, entrada);
+    const campos = camposGravaveis(entrada, destinos);
 
     const lancamento = await tx.lancamento.create({
       data: {
-        ...camposGravaveis(entrada, terceiro),
+        ...campos,
         ...colunasDaFaixa(faixa, entrada.numeroParcelas),
         ...(entrada.recorrenteId && entrada.competenciaRecorrente
           ? {
@@ -326,8 +470,9 @@ export async function criarLancamento(entrada: EntradaLancamento): Promise<Resul
       },
     });
 
-    await gravarParcelas(tx, lancamento.id, parcelas, entrada.ehReembolso === true, SEM_MARCAS);
-    await gravarRateio(tx, lancamento.id, entrada.escopo);
+    await gravarParcelas(tx, lancamento.id, parcelas, campos.statusReembolso !== null, SEM_MARCAS);
+    await gravarPartes(tx, lancamento.id, destinos.partes);
+    await gravarRateio(tx, lancamento.id, precisaDeRateio(campos.escopo, destinos));
     return { ok: true, id: lancamento.id };
   });
 }
@@ -354,6 +499,7 @@ export async function editarLancamento(
 
     const soEsta = alcance === 'SO_ESTA';
     const efetiva = soEsta ? soOValor(original, k, entrada.valorCentavos) : entrada;
+    exigirPartesValidas(efetiva);
     const faixaNova = faixaEscrita(plano.alcance, original.numeroParcelas, efetiva.numeroParcelas);
     if (!faixaNova) {
       return {
@@ -367,9 +513,9 @@ export async function editarLancamento(
     const entram = gerarParcelas(paraParcelamento(efetiva, competenciaBase), faixaNova);
 
     const previsto = soEsta
-      ? terceiroDoOriginal(original)
+      ? destinosDoOriginal(original, efetiva)
       : plano.tipo === 'DIVIDIR'
-        ? await terceiroPrevisto(tx, efetiva)
+        ? await destinosPrevistos(tx, efetiva)
         : null;
     if (
       plano.tipo === 'DIVIDIR' &&
@@ -384,14 +530,15 @@ export async function editarLancamento(
       (await travaEntre(tx, efetiva.contaId, efetiva.numeroParcelas, entram));
     if (travada) return recusa(travada);
 
-    const terceiro = soEsta ? terceiroDoOriginal(original) : await terceiroDaEntrada(tx, efetiva);
+    const destinos = soEsta ? destinosDoOriginal(original, efetiva) : await destinosDaEntrada(tx, efetiva);
+    const campos = camposGravaveis(efetiva, destinos);
 
     const alteradas = await tx.lancamento.updateMany({
       where: { id, versao, deletadoEm: null },
       data:
         plano.tipo === 'NO_LUGAR'
           ? {
-              ...camposGravaveis(efetiva, terceiro),
+              ...campos,
               ...colunasDaFaixa(faixaNova, efetiva.numeroParcelas),
               versao: { increment: 1 },
             }
@@ -408,19 +555,22 @@ export async function editarLancamento(
     });
 
     if (plano.tipo === 'NO_LUGAR') {
-      await gravarParcelas(tx, id, entram, efetiva.ehReembolso === true, marcas);
+      await gravarParcelas(tx, id, entram, campos.statusReembolso !== null, marcas);
+      await tx.parteDoLancamento.deleteMany({ where: { lancamentoId: id } });
+      await gravarPartes(tx, id, destinos.partes);
       await tx.rateio.deleteMany({ where: { lancamentoId: id } });
-      await gravarRateio(tx, id, efetiva.escopo);
+      await gravarRateio(tx, id, precisaDeRateio(campos.escopo, destinos));
       return { ok: true };
     }
 
     if (plano.depois) await separar(tx, original, plano.depois, null);
 
     const novo = await tx.lancamento.create({
-      data: { ...camposGravaveis(efetiva, terceiro), ...colunasDaFaixa(faixaNova, efetiva.numeroParcelas) },
+      data: { ...campos, ...colunasDaFaixa(faixaNova, efetiva.numeroParcelas) },
     });
-    await gravarParcelas(tx, novo.id, entram, efetiva.ehReembolso === true, marcas);
-    await gravarRateio(tx, novo.id, efetiva.escopo);
+    await gravarParcelas(tx, novo.id, entram, campos.statusReembolso !== null, marcas);
+    await gravarPartes(tx, novo.id, destinos.partes);
+    await gravarRateio(tx, novo.id, precisaDeRateio(campos.escopo, destinos));
     return { ok: true };
   });
 }

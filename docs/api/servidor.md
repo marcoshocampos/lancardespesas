@@ -309,7 +309,7 @@ Três coisas valem para as gravações:
 - **Dividir não passa pela barreira.** `separar` cria o lançamento do pedaço com os mesmos campos
   e **move** as linhas da faixa, trocando só o `lancamentoId`: id, número, valor e competência
   ficam, então nada do que a fatura mostra muda. Com `deletadoEm` preenchido é a exclusão de um
-  pedaço, que nasce na lixeira. A marca de recorrente não é copiada, porque o par é único no
+  pedaço, que nasce na lixeira. Copia também as partes, com a mesma ordem. A marca de recorrente não é copiada, porque o par é único no
   banco e copiá-la derrubaria a transação. Ver
   [linha movida não passa pela barreira](../decisoes.md#linha-movida-não-passa-pela-barreira).
 
@@ -336,6 +336,10 @@ O que a tela manda para criar e editar.
   gravação o resolve num terceiro do cadastro, criando-o se o nome é novo
   ([`resolverTerceiro`](#resolverterceirodb-nome-promiseterceirogravado)). Sem `ehReembolso`, é
   ignorado.
+- `partes`: a divisão da compra, como o painel manda
+  ([`ParteDigitada`](dominio.md#destinodaparte-partedigitada-partedacompra-quemadiantou)). Com
+  partes, `ehReembolso` e `terceiroNome` são ignorados, e `escopo` e `membroId` dizem quem
+  adiantou; sem parte de terceiro, a gravação grava `CONJUNTO`. Recorrente não manda partes.
 - `recorrenteId` e `competenciaRecorrente`: a recorrente e a competência de onde o lançamento
   nasceu. Só `lancarRecorrentes` preenche, e o esquema da action não tem estes campos, então a
   tela não consegue forjar a marca. Vão no **mesmo** `create`, nunca num update depois: entre os
@@ -360,7 +364,11 @@ Cria o lançamento, as parcelas e, em `CONJUNTO`, o rateio.
   ([`competenciaDeCartao`](dominio.md#competenciats)), externa pelo mês do pagamento. O rateio é
   50/50 entre os membros ativos, na ordem de `criadoEm`. `membroId` só vale em `PESSOAL`. Com
   `ehReembolso`, o status é `PENDENTE` e o terceiro é resolvido **depois** das recusas, para uma
-  fatura travada não deixar terceiro órfão no cadastro.
+  fatura travada não deixar terceiro órfão no cadastro. Com `partes`, valida primeiro, por
+  [`validarPartes`](dominio.md#validarpartespartes-valorcentavos-adiantou-string--null), e
+  resolve o terceiro de cada parte pela chave, com *upsert*, só depois da barreira, como o
+  terceiro do reembolso. Grava as partes na ordem recebida e o rateio 50/50 quando quem adiantou,
+  ou alguma parte, é Conjunto.
 - **Por quê:** a criação não lê nem apaga parcela nenhuma, porque um lançamento que acabou de
   nascer não tem filho; cada ida ao Neon custa uns 45 ms, e foi isso que cortou a criação de 10
   consultas para 6. Ver
@@ -368,8 +376,9 @@ Cria o lançamento, as parcelas e, em `CONJUNTO`, o rateio.
 - **Recusa:** `FATURA_TRAVADA`, se alguma parcela a gravar cai em fatura travada da conta.
 - **Lança:** `Conta de cartao sem dia de fechamento: <nome>`, para cartão sem fechamento (sem
   `competenciaManual`);
-  `Reembolso sem terceiro: diga quem vai devolver.`, para reembolso sem nome; e o erro do Prisma
-  para conta inexistente.
+  `Reembolso sem terceiro: diga quem vai devolver.`, para reembolso sem nome; a frase de
+  `validarPartes`, e `Recorrente nao gera compra dividida.`; o painel confere antes, então do
+  servidor é a defesa; e o erro do Prisma para conta inexistente.
 
 ### `editarLancamento(id, versao, entrada, alcance = 'TODAS', numero?): Promise<ResultadoEdicao>`
 
@@ -382,7 +391,12 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   versão sobe), as de depois viram um lançamento separado, e o alcance vira um lançamento novo
   com a entrada nova e as parcelas regeradas. É isso que deixa editar dezembro com novembro
   travado. As marcas de cada parcela (`cancelada` e `reembolsoRecebido`) são preservadas pelo
-  número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro.
+  número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro. As partes são
+  da compra e seguem os três alcances: *todas* troca as partes; *esta e as seguintes* dá ao
+  pedaço novo as partes novas e deixa as antigas no anterior; *só esta* não lê as partes
+  digitadas: usa as do original, escaladas ao valor novo por
+  [`escalarPartes`](dominio.md#escalarpartespartes-valorcentavos-partedigitada), sem resolver
+  nome. Salvar sem mudança compara também as partes, com o terceiro procurado sem criar.
 - **"Só esta":** a tela só pode mudar o valor. Todo o resto vem do original, a Fatura inclusive
   (recalculada da própria linha), e o terceiro é o do original, nulo inclusive; assim a tela não
   forja outra mudança mandando campos a mais, e exigir o nome travaria o valor de um reembolso

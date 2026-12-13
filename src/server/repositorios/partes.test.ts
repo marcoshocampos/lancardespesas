@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { ParteDigitada } from '@/domain/partes';
 import { chaveDoTerceiro } from '@/domain/terceiro';
 import { prisma } from '../db';
 import { buscarLancamentos } from './busca';
 import { carregarParcelasParaGraficos } from './graficos';
-import { criarLancamento, type EntradaLancamento } from './lancamento';
+import { criarLancamento, editarLancamento, type EntradaLancamento } from './lancamento';
 import { carregarLinhasDaGrade, carregarParcelasDaCompetencia, carregarReembolsosDaCompetencia } from './resumo';
 
 // Apaga dado do banco apontado: so roda pelo npm run test:banco, nunca com TESTE_DESTRUTIVO=1 a mao.
@@ -118,6 +119,38 @@ describe.skipIf(!podeDestruir)('compra dividida', () => {
     { destino: 'TERCEIRO', valorCentavos: 10000, terceiro: 'Fulana' },
     { destino: 'TERCEIRO', valorCentavos: 10000, terceiro: 'Beltrana' },
   ];
+
+  async function travarFatura(competencia: string): Promise<void> {
+    await prisma.fatura.create({
+      data: {
+        contaId: 'conta-c6',
+        competencia,
+        dataFechamento: `${competencia}-04`,
+        dataVencimento: `${competencia}-10`,
+        status: 'TRAVADA',
+        travadaEm: new Date(),
+      },
+    });
+  }
+
+  const partesDoJantar = (): ParteDigitada[] => [
+    { destino: 'CONJUNTO', valorCentavos: 10000 },
+    { destino: 'TERCEIRO', terceiroNome: 'Fulana', valorCentavos: 10000 },
+    { destino: 'TERCEIRO', terceiroNome: 'Beltrana', valorCentavos: 10000 },
+  ];
+
+  const jantar = (extras: Partial<EntradaLancamento> = {}): EntradaLancamento => ({
+    ...entrada(),
+    partes: partesDoJantar(),
+    ...extras,
+  });
+
+  const partesDe = (lancamentoId: string) =>
+    prisma.parteDoLancamento.findMany({
+      where: { lancamentoId },
+      orderBy: { ordem: 'asc' },
+      include: { terceiro: true, recebidas: { orderBy: { numero: 'asc' } } },
+    });
 
   describe('leitura', () => {
     it('a grade mostra uma linha por parte, na fatia e na secao do destino', async () => {
@@ -239,6 +272,215 @@ describe.skipIf(!podeDestruir)('compra dividida', () => {
       const parcelas = await carregarParcelasParaGraficos();
 
       expect(parcelas.map((p) => p.valorCentavos)).toEqual([20000]);
+    });
+  });
+
+  describe('gravacao', () => {
+    it('cria a compra dividida com as partes na ordem e o terceiro de cada uma', async () => {
+      const id = await criarOk(
+        jantar({
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 10000 },
+            { destino: 'TERCEIRO', terceiroNome: '  Fulana ', valorCentavos: 10000 },
+            { destino: 'TERCEIRO', terceiroNome: 'beltrana', valorCentavos: 10000 },
+          ],
+        }),
+      );
+
+      const salvo = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
+      const partes = await partesDe(id);
+      expect(partes.map((p) => [p.ordem, p.destino, p.valorCentavos, p.terceiro?.nome ?? null])).toEqual([
+        [0, 'CONJUNTO', 10000, null],
+        [1, 'TERCEIRO', 10000, 'Fulana'],
+        [2, 'TERCEIRO', 10000, 'beltrana'],
+      ]);
+      expect(salvo.statusReembolso).toBeNull();
+      expect(salvo.terceiroId).toBeNull();
+      expect(salvo.escopo).toBe('PESSOAL');
+      expect(salvo.membroId).toBe(membroA);
+      expect(await prisma.rateio.count({ where: { lancamentoId: id } })).toBe(2);
+    });
+
+    it('a divisao so do casal grava Conjunto como quem adiantou', async () => {
+      const id = await criarOk(
+        jantar({
+          partes: [
+            { destino: 'MEMBRO', membroId: membroA, valorCentavos: 21000 },
+            { destino: 'MEMBRO', membroId: membroB, valorCentavos: 9000 },
+          ],
+        }),
+      );
+
+      const salvo = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
+      expect(salvo.escopo).toBe('CONJUNTO');
+      expect(salvo.membroId).toBeNull();
+      const linhas = await carregarLinhasDaGrade('2026-08');
+      expect(linhas.map((l) => [l.membroId, l.valorCentavos])).toEqual([
+        [membroA, 21000],
+        [membroB, 9000],
+      ]);
+    });
+
+    it('recusa partes que nao fecham com o valor, sem gravar nada', async () => {
+      await expect(
+        criarLancamento(jantar({ partes: partesDoJantar().slice(0, 2) })),
+      ).rejects.toThrow('As partes não fecham com o valor da compra');
+
+      expect(await prisma.lancamento.count()).toBe(0);
+      expect(await prisma.terceiro.count()).toBe(0);
+    });
+
+    it('recusa o mesmo terceiro em duas partes, por outra grafia', async () => {
+      await expect(
+        criarLancamento(
+          jantar({
+            partes: [
+              { destino: 'TERCEIRO', terceiroNome: 'Fulana', valorCentavos: 15000 },
+              { destino: 'TERCEIRO', terceiroNome: 'fulána', valorCentavos: 15000 },
+            ],
+          }),
+        ),
+      ).rejects.toThrow('Cada destino aparece numa parte só');
+    });
+
+    it('nao cria terceiro quando a fatura travada recusa a compra dividida', async () => {
+      await travarFatura('2026-08');
+
+      const resultado = await criarLancamento(jantar());
+
+      expect(resultado.ok).toBe(false);
+      expect(await prisma.terceiro.count()).toBe(0);
+    });
+
+    it('ignora a marca de reembolso numa compra dividida', async () => {
+      const id = await criarOk(jantar({ ehReembolso: true, terceiroNome: 'Ciclana' }));
+
+      const salvo = await prisma.lancamento.findUniqueOrThrow({ where: { id } });
+      expect(salvo.statusReembolso).toBeNull();
+      expect(salvo.terceiroId).toBeNull();
+      expect(await prisma.terceiro.findUnique({ where: { chave: 'ciclana' } })).toBeNull();
+    });
+
+    it('editar todas troca as partes, e o terceiro que saiu fica no cadastro', async () => {
+      const id = await criarOk(jantar());
+
+      const resultado = await editarLancamento(
+        id,
+        1,
+        jantar({
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 15000 },
+            { destino: 'TERCEIRO', terceiroNome: 'Fulana', valorCentavos: 15000 },
+          ],
+        }),
+      );
+
+      expect(resultado).toEqual({ ok: true });
+      expect((await partesDe(id)).map((p) => [p.destino, p.valorCentavos])).toEqual([
+        ['CONJUNTO', 15000],
+        ['TERCEIRO', 15000],
+      ]);
+      expect(await prisma.terceiro.count()).toBe(2);
+    });
+
+    it('desfazer a divisao apaga as partes', async () => {
+      const id = await criarOk(jantar());
+
+      const resultado = await editarLancamento(id, 1, entrada());
+
+      expect(resultado).toEqual({ ok: true });
+      expect(await partesDe(id)).toHaveLength(0);
+      expect((await carregarLinhasDaGrade('2026-08')).map((l) => l.valorCentavos)).toEqual([30000]);
+    });
+
+    it('esta e as seguintes: o pedaco novo leva as partes novas, o anterior guarda as antigas', async () => {
+      const id = await criarOk(jantar({ numeroParcelas: 3 }));
+
+      const resultado = await editarLancamento(
+        id,
+        1,
+        jantar({
+          numeroParcelas: 3,
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 15000 },
+            { destino: 'TERCEIRO', terceiroNome: 'Fulana', valorCentavos: 15000 },
+          ],
+        }),
+        'ESTA_E_SEGUINTES',
+        2,
+      );
+
+      expect(resultado).toEqual({ ok: true });
+      const pedacos = await prisma.lancamento.findMany({ orderBy: { parcelaInicial: 'asc' } });
+      expect(pedacos).toHaveLength(2);
+      const [antes, depois] = pedacos;
+      if (!antes || !depois) throw new Error('pedacos faltando');
+      expect(await partesDe(antes.id)).toHaveLength(3);
+      expect((await partesDe(depois.id)).map((p) => p.valorCentavos)).toEqual([15000, 15000]);
+    });
+
+    it('so esta no meio: os tres pedacos tem partes, e o do meio escalado ao valor novo', async () => {
+      const id = await criarOk(
+        jantar({
+          numeroParcelas: 3,
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 10000 },
+            { destino: 'TERCEIRO', terceiroNome: 'Fulana', valorCentavos: 20000 },
+          ],
+        }),
+      );
+
+      const resultado = await editarLancamento(id, 1, { ...entrada(), valorCentavos: 15000 }, 'SO_ESTA', 2);
+
+      expect(resultado).toEqual({ ok: true });
+      const pedacos = await prisma.lancamento.findMany({ orderBy: { parcelaInicial: 'asc' } });
+      expect(pedacos.map((p) => p.parcelaInicial)).toEqual([1, 2, 3]);
+      const valores = await Promise.all(
+        pedacos.map(async (p) => (await partesDe(p.id)).map((parte) => parte.valorCentavos)),
+      );
+      expect(valores).toEqual([
+        [10000, 20000],
+        [5000, 10000],
+        [10000, 20000],
+      ]);
+    });
+
+    it('so esta de valor zero numa compra dividida e recusado', async () => {
+      const id = await criarOk(jantar({ numeroParcelas: 2 }));
+
+      await expect(
+        editarLancamento(id, 1, { ...entrada(), valorCentavos: 0 }, 'SO_ESTA', 2),
+      ).rejects.toThrow('Estorno não se divide');
+    });
+
+    it('salvar esta e as seguintes sem mudar nada nao divide a compra dividida', async () => {
+      const dados = jantar({ numeroParcelas: 4 });
+      const id = await criarOk(dados);
+
+      const resultado = await editarLancamento(id, 1, dados, 'ESTA_E_SEGUINTES', 3);
+
+      expect(resultado).toEqual({ ok: true });
+      expect(await prisma.lancamento.count()).toBe(1);
+    });
+
+    it('mudar so as partes num mes travado e recusado, sem criar o terceiro novo', async () => {
+      const id = await criarOk(jantar({ numeroParcelas: 2 }));
+      await travarFatura('2026-08');
+
+      const resultado = await editarLancamento(
+        id,
+        1,
+        jantar({
+          numeroParcelas: 2,
+          partes: [
+            { destino: 'CONJUNTO', valorCentavos: 15000 },
+            { destino: 'TERCEIRO', terceiroNome: 'Ciclana', valorCentavos: 15000 },
+          ],
+        }),
+      );
+
+      expect(resultado).toMatchObject({ ok: false, motivo: 'FATURA_TRAVADA' });
+      expect(await prisma.terceiro.findUnique({ where: { chave: 'ciclana' } })).toBeNull();
     });
   });
 });
