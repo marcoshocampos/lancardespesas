@@ -467,19 +467,36 @@ As leituras do mês: o que alimenta o Resumo e a grade do Despesas. Todas descar
 
 ### `LinhaGrade`
 
-Uma parcela na grade do mês. **A grade mostra parcela, nunca lançamento**
-([decisão](../decisoes.md#a-grade-mostra-parcela-nunca-lançamento)).
+Uma parcela na grade do mês, ou, numa compra dividida, **uma parte de uma parcela**. **A grade
+mostra parcela, nunca lançamento** ([decisão](../decisoes.md#a-grade-mostra-parcela-nunca-lançamento)).
 
-- `valorCentavos` é o valor **da parcela**; `lancamentoValorCentavos` é o valor **digitado** na
-  criação do lançamento. Com `origemValor` `TOTAL` os dois divergem, porque a parcela é uma
-  fração. O digitado é o que o formulário de edição precisa reenviar para não encolher o total
-  ao salvar sem mudar nada.
+- `chaveDaLinha` é única na grade: o `parcelaId` na compra sem divisão, `parcelaId:parteId` na
+  dividida, onde várias linhas têm a mesma parcela. É a chave do React, do botão de editar e do
+  controle de alcance da exclusão.
+- `valorCentavos` é o valor **da linha**: a parcela, ou a **fatia** da parte na parcela.
+  `parcelaValorCentavos` é a parcela inteira, igual a `valorCentavos` na compra sem divisão; a
+  marca *parte de R$ X* mostra esse.
+- `lancamentoValorCentavos` é o valor **digitado** na criação do lançamento. Com `origemValor`
+  `TOTAL` ele diverge da parcela, porque a parcela é uma fração. O digitado é o que o formulário
+  de edição precisa reenviar para não encolher o total ao salvar sem mudar nada.
+- Numa linha de parte, `escopo`, `membroId`, `membroNome`, `ehReembolso` e `terceiroNome` são
+  os **da parte** (a seção onde ela aparece): a parte de terceiro vai para a seção de quem
+  adiantou, com o nome do terceiro.
+- `parte` é a parte desta linha (`null` sem divisão); `divisao` é a compra inteira, quem
+  adiantou e todas as partes na ordem gravada, para o painel abrir a compra a partir de
+  qualquer linha.
 - `parcelaInicial` e `parcelaFinal` são a faixa que o lançamento desta linha grava, com
   `parcelaFinal` já resolvido (nulo no banco é `numeroParcelas`): a tela calcula alcance e
   trava com ela.
 - `terceiroNome` é o do cadastro; `null` em lançamento comum e em reembolso antigo, gravado
   antes de o terceiro ser obrigatório, sem nome.
 - `versao` é a do lançamento, para o lock otimista da edição.
+
+### `ParteDaDivisao`, `DivisaoDaCompra`
+
+Tipos. `ParteDaDivisao` é uma parte gravada como a tela a lê: id, destino, membro, terceiro (id
+e nome do cadastro) e o valor **da parte** (o digitado, não a fatia). `DivisaoDaCompra` é o
+escopo e o membro do lançamento, que dizem quem adiantou, e as partes na ordem gravada.
 
 ### `carregarParcelasDaCompetencia(competencia): Promise<ParcelaResumo[]>`
 
@@ -497,6 +514,9 @@ As parcelas do mês no formato que [`calcularResumo`](dominio.md#totaists) conso
   reembolso parcelado é reembolso em todas as parcelas dele. Ver
   [o rateio é calculado sobre o valor da parcela](../decisoes.md#o-rateio-é-calculado-sobre-o-valor-da-parcela)
   e [a sobra de centavos](../decisoes.md#a-sobra-de-centavos-vai-sempre-para-o-mesmo-membro).
+- **Regra:** cada parcela passa por
+  [`itensDoResumo`](dominio.md#itensdoresumocompra-valorparcela-parcelaresumo): a compra dividida
+  entra como um item por parte, com a fatia.
 
 ### `carregarLinhasDaGrade(competencia, contaId?): Promise<LinhaGrade[]>`
 
@@ -505,6 +525,8 @@ número de parcela.
 
 - **Regra:** com `contaId`, só as dessa conta. `terceiroNome` só vem em reembolso: o código
   velho podia desligar a marca e deixar o id do terceiro gravado.
+- **Regra:** a compra dividida dá uma linha por parte em cada parcela, na ordem das partes, pelo
+  [`desdobrarParcela`](dominio.md#desdobrarparcelavalorparcela-partes-adiantou-itemdaparcelap).
 
 ### `LinhaAReceber`
 
@@ -514,6 +536,11 @@ Um reembolso que cai no mês, para a seção *A receber de terceiros*.
 - `membroNome` é quem pagou, `null` em conjunto. `terceiroId` e `terceiroNome` são o terceiro que
   vai devolver, `null` em reembolso antigo sem terceiro.
 - `recebido` é se já devolveram **esta** parcela; num parcelado, cada mês tem o seu.
+- `parteId` é a parte de terceiro desta linha, numa compra dividida (`null` sem divisão); é com
+  ele que a marca de recebido vai para a parte certa. `valorCentavos` é então a **fatia** da
+  parte, e `parcelaValorCentavos`, a parcela inteira, que a segunda linha mostra como *parte de
+  R$ X*.
+- Na parte de terceiro, `escopo` e `membroNome` são os de **quem adiantou**.
 
 ### `carregarReembolsosDaCompetencia(competencia): Promise<LinhaAReceber[]>`
 
@@ -528,6 +555,8 @@ Os reembolsos de terceiro que caem nesta competência.
   do mês nem a chance de desfazer um clique errado. O `recebido` vem da **parcela**: lido do
   lançamento, receber outubro aparecia como recebido em todos os meses do parcelado. Ver
   [a seção *A receber*](../decisoes.md#a-seção-a-receber-não-guarda-data-e-não-atravessa-meses).
+- **Regra:** traz também a compra dividida que tem parte de terceiro, uma linha por parte de
+  terceiro, com o recebido daquela parte naquela parcela (`ParteRecebida`).
 
 ## repositorios/fatura.ts
 
@@ -870,6 +899,9 @@ Busca por texto ou por valor em todo lançamento não excluído.
   devolve `null`) responde `{ itens: [], total: 0 }` sem consultar o banco. A ordem é por
   `dataCompra` e depois `criadoEm`, da mais nova para a mais antiga. `competenciaDeOrigem` é o
   mês que o Despesas estava mostrando, e decide para qual parcela de um parcelado o clique leva.
+- **Regra:** na compra dividida, `terceiroNome` são os nomes dos terceiros das partes juntos por
+  [`nomesDosTerceiros`](dominio.md#nomesdosterceirosnomes-string--null), e casa por qualquer um;
+  `ehReembolso` é ter parte de terceiro. Continua uma linha por compra.
 
 ## repositorios/graficos.ts
 
@@ -890,6 +922,9 @@ Todas as parcelas visíveis, de todas as competências, com a categoria (nome e 
   incomodar, o caminho é agregar no banco com `groupBy`, não fatiar a leitura. Um ranking com
   *Terceiros* no topo mentiria sobre onde o dinheiro deles foi, e por isso os três gráficos
   falam de "gasto do casal", e não de "o que passou no cartão".
+- **Regra:** na compra dividida, o valor é o das partes do casal
+  ([`valorDoCasal`](dominio.md#valordocasalvalorparcela-partes-centavos)); a parcela cujas partes
+  são todas de terceiros fica fora.
 
 ## actions/lancamento.ts
 

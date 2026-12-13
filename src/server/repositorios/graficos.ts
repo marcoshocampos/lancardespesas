@@ -1,4 +1,5 @@
 import type { ParcelaDeGrafico } from '@/domain/graficos';
+import { valorDoCasal } from '@/domain/partes';
 import { prisma } from '../db';
 
 export async function carregarParcelasParaGraficos(): Promise<ParcelaDeGrafico[]> {
@@ -11,15 +12,27 @@ export async function carregarParcelasParaGraficos(): Promise<ParcelaDeGrafico[]
       competencia: true,
       numero: true,
       valorCentavos: true,
-      lancamento: { select: { categoria: { select: { nome: true, cor: true } } } },
+      lancamento: {
+        select: {
+          categoria: { select: { nome: true, cor: true } },
+          partes: { select: { destino: true, membroId: true, valorCentavos: true }, orderBy: { ordem: 'asc' } },
+        },
+      },
     },
   });
 
-  return parcelas.map((p) => ({
-    competencia: p.competencia,
-    numero: p.numero,
-    valorCentavos: p.valorCentavos,
-    categoriaNome: p.lancamento.categoria.nome,
-    categoriaCor: p.lancamento.categoria.cor,
-  }));
+  return parcelas.flatMap((p) => {
+    const { partes, categoria } = p.lancamento;
+    const valorCentavos = partes.length === 0 ? p.valorCentavos : valorDoCasal(p.valorCentavos, partes);
+    if (partes.length > 0 && valorCentavos === 0) return [];
+    return [
+      {
+        competencia: p.competencia,
+        numero: p.numero,
+        valorCentavos,
+        categoriaNome: categoria.nome,
+        categoriaCor: categoria.cor,
+      },
+    ];
+  });
 }
