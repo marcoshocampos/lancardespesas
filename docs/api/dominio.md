@@ -563,6 +563,114 @@ entraram.
 - **Por quê:** agrupa pelo **id**, e não pelo nome. Dois terceiros nunca têm a mesma chave, mas o
   id é o que a linha carrega de certo.
 
+## partes.ts
+
+A compra dividida: uma compra cujo valor se divide em partes, cada uma com o seu destino. A parte
+é da compra; o que aparece num mês é a **fatia** dela na parcela daquele mês, calculada na
+leitura, como a cota do rateio. Ver o
+[design da compra dividida](../specs/2026-12-13-compra-dividida-design.md) e as
+[regras de negócio](../regras-de-negocio.md#16-compra-dividida).
+
+### `DestinoDaParte`, `ParteDigitada`, `ParteDaCompra`, `QuemAdiantou`
+
+Tipos. `DestinoDaParte` é `MEMBRO`, `CONJUNTO` ou `TERCEIRO`. `ParteDigitada` é a parte como o
+painel manda: o membro pelo id, o terceiro pelo **nome** digitado (o id só existe depois da
+gravação resolver o nome). `ParteDaCompra` é o mínimo de uma parte gravada para fatiar e
+desdobrar: destino, `membroId` (só em `MEMBRO`) e o valor. `QuemAdiantou` é o escopo e o membro
+do lançamento, que numa compra dividida dizem quem adiantou o dinheiro das partes de terceiros.
+
+### `ItemDaParcela`, `CompraDoResumo`
+
+Tipos. `ItemDaParcela<P>` é uma parte numa parcela: a parte inteira (do tipo que entrou), a
+fatia, e o escopo, o membro e a marca de reembolso com que ela entra no Resumo e na grade.
+`CompraDoResumo` é o que `itensDoResumo` precisa do lançamento: conta, escopo, membro, a marca de
+reembolso, os pesos do rateio e as partes (vazio na compra sem divisão).
+
+### `MAXIMO_DE_PARTES`
+
+20: o teto de partes numa compra, no esquema da action e no botão *+ Parte*. Só impede entrada
+absurda.
+
+### `fatiasDaParcela(valorParcela, valores): Centavos[]`
+
+A fatia de cada parte numa parcela.
+
+- **Regra:** a parcela na proporção de cada valor sobre **a soma dos valores**, truncada nos
+  centavos; a sobra vai para a **primeira** parte; a soma das fatias é sempre exatamente a
+  parcela. Parcela negativa dá fatias negativas.
+- **Por quê:** proporção sobre a soma das partes, e não sobre o valor da compra, para que cada
+  parcela continue somando certo mesmo se as duas coisas divergirem (o código do bloco 2, numa
+  volta pela Vercel, muda o valor de uma compra dividida sem saber das partes). A sobra na
+  primeira parte é a mesma escolha do rateio: determinística, nunca alterna. A conta é em
+  `BigInt` porque parcela vezes parte passa de 2^53 em valor grande.
+- **Lança:** `Partes sem valor para fatiar a parcela`, para lista vazia ou soma ≤ 0. A validação
+  impede isso antes de qualquer gravação, então é defeito.
+
+### `escalarPartes(partes, valorCentavos): ParteDigitada[]`
+
+As mesmas partes levadas a outro valor, na mesma proporção (`fatiasDaParcela`).
+
+- **Regra:** o destino e o nome ficam; só o valor muda.
+- **Por quê:** editar *só esta* muda o valor de uma parcela e cria um lançamento para ela; as
+  partes dele precisam somar o valor novo para a próxima edição não recusar. As fatias exibidas
+  são as mesmas que a proporção daria sem escalar.
+
+### `descreverSoma(soma, valor): string`
+
+O totalizador do painel: "R$ 200,00 de R$ 300,00 — faltam R$ 100,00", "… — passou R$ 20,00",
+ou só "R$ 300,00 de R$ 300,00" quando fecha.
+
+### `problemaDasPartes(partes, valorCentavos, adiantou): string | null`
+
+O que impede salvar, sem olhar a soma.
+
+- **Regra:** nesta ordem: menos de duas partes; compra de valor ≤ 0 (*Estorno não se divide*);
+  parte de valor ≤ 0; parte de terceiro sem nome; destino repetido (membro pelo id, Conjunto,
+  terceiro pela [chave](#chavedoterceironome-string)); parte de terceiro sem quem adiantou
+  (`PESSOAL` sem membro). Devolve a frase de tela, com acento.
+- **Por quê:** separada de `validarPartes` porque o painel mostra a soma no totalizador a cada
+  tecla, e repetir ali "as partes não fecham" seria dizer a mesma coisa duas vezes.
+
+### `validarPartes(partes, valorCentavos, adiantou): string | null`
+
+`problemaDasPartes` e, se nada impede, a soma: "As partes não fecham com o valor da compra:
+‹descreverSoma›." `null` é válido.
+
+- **Regra:** a soma fecha com o valor **digitado**, na mesma unidade: o total quando se digitou o
+  total, a parcela quando se digitou a parcela.
+- **Por quê:** o painel e a gravação chamam a mesma função, e o servidor recusa com a mesma frase
+  que o painel mostrou.
+
+### `desdobrarParcela(valorParcela, partes, adiantou): ItemDaParcela<P>[]`
+
+Uma parcela de compra dividida em itens, um por parte, na ordem das partes.
+
+- **Regra:** `MEMBRO` vira `PESSOAL` daquele membro; `CONJUNTO` vira `CONJUNTO`; `TERCEIRO` vira
+  reembolso com o escopo e o membro de quem adiantou. O valor é a fatia.
+- **Lança:** `Parte de membro sem membro`, para uma parte `MEMBRO` com `membroId` nulo: a
+  gravação nunca a cria.
+
+### `itensDoResumo(compra, valorParcela): ParcelaResumo[]`
+
+Os itens que [`calcularResumo`](#calcularresumoparcelas-membroids-contaids-resumomes) consome
+para uma parcela.
+
+- **Regra:** a compra sem divisão é um item, como sempre foi (`PESSOAL` com o membro, se houver;
+  `CONJUNTO` com as cotas de `ratear` sobre a parcela). A dividida é um item por parte, pelo
+  `desdobrarParcela`, e o Conjunto de cada parte é rateado sobre a **fatia**.
+- **Por quê:** `calcularResumo` já soma item a item e não muda; muda só o que entra nele. O
+  *Somado* continua sendo a soma das parcelas inteiras, porque a soma das fatias é a parcela.
+
+### `valorDoCasal(valorParcela, partes): Centavos`
+
+A soma das fatias que não são de terceiro: o que os gráficos contam de uma parcela dividida.
+Zero quando todas as partes são de terceiros.
+
+### `nomesDosTerceiros(nomes): string | null`
+
+Os nomes juntos como se fala: "Fulana", "Fulana e Beltrana", "Fulana, Beltrana e Ciclana";
+`null` sem nome. A busca casa e mostra *a receber de* com eles.
+
 ## agrupamento.ts
 
 Agrupa itens por chave e soma, para a tela não precisar contar.
