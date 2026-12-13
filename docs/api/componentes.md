@@ -94,8 +94,10 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   porque borda e sombra em linha de tabela não desenham igual em todo navegador.
 - **Conferida.** Marca visual guardada no navegador: apaga a linha e risca a descrição e o
   valor. A chave é `chaveDoConferido(lancamentoId, numero)`.
-- O botão de editar leva o id de `idBotaoEditar(parcelaId)`, e o painel o usa como alvo do
+- O botão de editar leva o id de `idBotaoEditar(chaveDaLinha)`, e o painel o usa como alvo do
   foco ao fechar.
+- Linha de parte mostra a marca *parte de R$ X*, com a parcela inteira, e abre a compra inteira
+  no painel.
 
 ## despesas/painel-lancamento.tsx
 
@@ -159,10 +161,11 @@ Id do botão *Novo lançamento* do topo da grade. Constante compartilhada para a
 saírem de sincronia. `botao-flutuante-novo.tsx` o usa para observar se o botão do topo está à
 vista.
 
-### `idBotaoEditar(parcelaId): string`
+### `idBotaoEditar(chaveDaLinha): string`
 
 Id previsível do botão de editar de cada linha, um por parcela. `secao-pessoa.tsx` marca o
-botão com ele, e o painel o usa para achar o alvo do foco quando fecha no modo editar.
+botão com ele, e o painel o usa para achar o alvo do foco quando fecha no modo editar. Pela
+`chaveDaLinha`, e não pelo `parcelaId`: as partes de uma compra dividida dividem a mesma parcela.
 
 ### O formulário
 
@@ -344,10 +347,14 @@ muda número nenhum. Ver
 [a regra](../regras-de-negocio.md#14-marca-de-conferido) e a
 [spec das melhorias da tela](../specs/2026-12-06-melhorias-da-tela-design.md), seção 2.4.
 
-### `chaveDoConferido(lancamentoId, numero): string`
+### `chaveDoConferido(lancamentoId, numero, parte?): string`
 
 A marca é do lançamento e do número da parcela, e não do id da parcela: editar no lugar regera
 as parcelas com ids novos, e a marca tem que sobreviver.
+
+Numa compra dividida, cada parte tem a sua marca: a chave ganha o **destino** da parte
+(`m-‹membro›`, `c`, `t-‹terceiro›`), e não o id dela, porque editar as partes as regrava com
+ids novos. A chave da linha sem divisão não muda, e as marcas já guardadas continuam valendo.
 
 ### `chaveDoArmazenamento(competencia): string`
 
@@ -473,6 +480,7 @@ da linha, e o `AlertDialog` cuida de abrir sobre a grade, prender o foco e nunca
 clique fora (isso vem de dentro do `AlertDialogContent` do radix, que sempre previne o
 fechamento por interação externa, então não precisa de reforço aqui).
 
+- Excluir uma parte exclui a compra, com todas as partes, e a mensagem diz isso.
 - **O alcance.** A grade mostra a **parcela** (`3/12`), mas excluir age sobre o alcance
   escolhido: uma parcela, ela e as seguintes, ou todas. A mensagem de confirmação soletra
   quais parcelas somem e em qual faixa de meses (`mensagemExclusao`): a `competencia` da grade é
@@ -931,6 +939,7 @@ neste mês e alguém de fora vai devolver, agrupado por terceiro. Recebe `linhas
 [a seção *A receber de terceiros*](../regras-de-negocio.md#a-seção-a-receber-de-terceiros) e a
 decisão em [a seção "A receber" não guarda data](../decisoes.md#a-seção-a-receber-não-guarda-data-e-não-atravessa-meses).
 
+- Item de parte marca a parte (`parteId`) e diz *parte de R$ X* na segunda linha.
 - **Não aparece em mês sem reembolso**, a mesma regra das linhas da matriz: sem nada a receber,
   o *Somado* fecha com a soma dos *Cabe a*, e uma seção vazia permanente sugeriria uma lacuna
   que não existe.

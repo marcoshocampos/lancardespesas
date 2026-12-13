@@ -48,6 +48,10 @@ function ValorEmAberto({ aberto, total }: { aberto: number; total: number }) {
   );
 }
 
+function chaveDoItem(linha: LinhaAReceber): string {
+  return `${linha.lancamentoId}-${linha.numero}-${linha.parteId ?? 'inteira'}`;
+}
+
 function GrupoAReceber({ grupo }: { grupo: GrupoDoTerceiro<LinhaAReceber> }) {
   const idTitulo = `a-receber-de-${grupo.terceiroId ?? 'sem-terceiro'}`;
 
@@ -64,7 +68,7 @@ function GrupoAReceber({ grupo }: { grupo: GrupoDoTerceiro<LinhaAReceber> }) {
 
       <ul className="divide-y divide-borda-suave">
         {grupo.linhas.map((linha) => (
-          <ItemAReceber key={`${linha.lancamentoId}-${linha.numero}`} linha={linha} />
+          <ItemAReceber key={chaveDoItem(linha)} linha={linha} />
         ))}
       </ul>
     </section>
@@ -76,7 +80,7 @@ function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
   const [recebido, setRecebido] = useState(linha.recebido);
   const [pendente, iniciar] = useTransition();
 
-  const idRotulo = `a-receber-${linha.lancamentoId}-${linha.numero}`;
+  const idRotulo = `a-receber-${chaveDoItem(linha)}`;
   const dono = linha.escopo === 'CONJUNTO' ? 'Conjunto' : (linha.membroNome ?? 'sem pessoa');
 
   function alternar(proximo: boolean) {
@@ -88,6 +92,7 @@ function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
           versao: linha.versao,
           numero: linha.numero,
           recebido: proximo,
+          ...(linha.parteId !== null ? { parteId: linha.parteId } : {}),
         });
         if (!resultado.ok) {
           setRecebido(!proximo);
@@ -117,6 +122,12 @@ function ItemAReceber({ linha }: { linha: LinhaAReceber }) {
         </p>
         <p className="mt-0.5 text-xs text-tinta-fraca">
           pago por {dono} no {linha.contaNome}
+          {linha.parteId !== null && (
+            <>
+              {' '}
+              · parte de <span className="tabular-nums">{formatarBRL(linha.parcelaValorCentavos)}</span>
+            </>
+          )}
         </p>
       </div>
 

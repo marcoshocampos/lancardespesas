@@ -83,8 +83,8 @@ export type ModoPainel =
 
 export const ID_BOTAO_NOVO_LANCAMENTO = 'botao-novo-lancamento';
 
-export function idBotaoEditar(parcelaId: string): string {
-  return `botao-editar-${parcelaId}`;
+export function idBotaoEditar(chaveDaLinha: string): string {
+  return `botao-editar-${chaveDaLinha}`;
 }
 
 type EstadoAtual = { descricao: string; valorCentavos: number };
@@ -812,7 +812,7 @@ export function PainelLancamento({
     if (estado === null) return;
     focoAoFecharRef.current =
       estado.modo === 'editar'
-        ? idBotaoEditar(estado.linha.parcelaId)
+        ? idBotaoEditar(estado.linha.chaveDaLinha)
         : (estado.focoAoFechar ?? ID_BOTAO_NOVO_LANCAMENTO);
   }, [estado]);
 

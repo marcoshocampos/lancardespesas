@@ -25,7 +25,9 @@ import { alcanceInicial, faixaDaLinha, opcoesDeAlcance, temAlcance, travaDoAlcan
 import { ControleAlcance } from './controle-alcance';
 
 function mensagemExclusao(linha: LinhaGrade, competencia: string, alvo: Faixa): string {
-  const fim = 'Essa ação não pode ser desfeita por aqui.';
+  const fim = linha.parte
+    ? 'A compra sai com todas as partes. Essa ação não pode ser desfeita por aqui.'
+    : 'Essa ação não pode ser desfeita por aqui.';
   if (linha.numeroParcelas <= 1) return `Excluir "${linha.descricao}"? ${fim}`;
 
   const primeira = formatarCompetencia(avancarCompetencia(competencia, alvo.inicial - linha.numero));
@@ -116,7 +118,7 @@ export function DialogoExclusao({ linha, competencia, travadas }: Props) {
         ) : (
           temAlcance(linha) && (
             <ControleAlcance
-              nome={`alcance-exclusao-${linha.parcelaId}`}
+              nome={`alcance-exclusao-${linha.chaveDaLinha}`}
               valor={alcance}
               opcoes={opcoes}
               onMudar={setAlcance}
