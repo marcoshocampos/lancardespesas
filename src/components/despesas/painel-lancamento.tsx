@@ -44,12 +44,27 @@ import {
   divergenciaDaData,
   type FaturaTravada,
 } from '@/domain/trava';
-import { formatarBRL, reaisParaCentavos } from '@/domain/money';
-import { MAXIMO_DO_NOME_DO_TERCEIRO, nomeDoTerceiro, situacaoDoNome, type SituacaoDoNome } from '@/domain/terceiro';
+import { formatarBRL, formatarValorDoCampo, reaisParaCentavos } from '@/domain/money';
+import { MAXIMO_DO_NOME_DO_TERCEIRO, nomeDoTerceiro, situacaoDoNome } from '@/domain/terceiro';
+import { descreverSoma, escalarPartes, problemaDasPartes, validarPartes, type ParteDigitada } from '@/domain/partes';
 import { acaoCriarLancamento, acaoEditarLancamento } from '@/server/actions/lancamento';
 import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { alcanceInicial, faixaDaLinha, opcoesDeAlcance, temAlcance, travaDoAlcance } from './alcance-da-linha';
 import { ControleAlcance } from './controle-alcance';
+import { PartesDaCompra } from './partes-da-compra';
+import {
+  AVISO_DO_TERCEIRO,
+  DESTINO_CONJUNTO,
+  DESTINO_TERCEIRO,
+  centavosDoTexto,
+  lerLinhas,
+  linhasDaDivisao,
+  partesDaDivisao,
+  quemAdiantouDe,
+  somaDasLinhas,
+  temTerceiro,
+  type LinhaDaParte,
+} from './partes-do-painel';
 
 type Membro = { id: string; nome: string; cor: string };
 type Categoria = { id: string; nome: string; cor: string; arquivada: boolean };
@@ -85,6 +100,7 @@ type CamposComuns = {
   membroId?: string;
   ehReembolso: boolean;
   terceiroNome?: string;
+  partes?: ParteDigitada[];
   fatura: string;
 };
 
@@ -139,11 +155,6 @@ type FormularioProps = {
   pendente: boolean;
   iniciar: TransitionStartFunction;
   onFechar: () => void;
-};
-
-const AVISO_DO_TERCEIRO: Partial<Record<SituacaoDoNome, string>> = {
-  NOVO: 'Novo: será cadastrado ao salvar.',
-  ARQUIVADO: 'Arquivado: volta para a lista ao salvar.',
 };
 
 function Formulario({
@@ -201,10 +212,14 @@ function Formulario({
   const [numeroParcelas, setNumeroParcelas] = useState(editando?.linha.numeroParcelas ?? 1);
   const [parcelaInicial, setParcelaInicial] = useState(1);
 
-  const [ehReembolso, setEhReembolso] = useState(editando?.linha.ehReembolso ?? false);
+  const divisaoDaLinha = editando?.linha.divisao ?? null;
 
+  const [ehReembolso, setEhReembolso] = useState(divisaoDaLinha ? false : (editando?.linha.ehReembolso ?? false));
+
+  const terceiroDaLinha = divisaoDaLinha ? '' : (editando?.linha.terceiroNome ?? '');
+  const [terceiroInicial, setTerceiroInicial] = useState(terceiroDaLinha);
   // Nao controlado: so alimenta o aviso, nunca volta para o campo.
-  const [terceiroDigitado, setTerceiroDigitado] = useState(editando?.linha.terceiroNome ?? '');
+  const [terceiroDigitado, setTerceiroDigitado] = useState(terceiroDaLinha);
 
   // Controlada, e so ela: ligar o reembolso preenche Terceiros — ver docs/api/componentes.md#despesaspainel-lancamentotsx
   const [categoriaId, setCategoriaId] = useState(
@@ -221,7 +236,7 @@ function Formulario({
   const avisoDoTerceiro = soValor ? null : (AVISO_DO_TERCEIRO[situacaoDoNome(terceiroDigitado, terceiros)] ?? null);
 
   function alternarReembolso(ligado: boolean) {
-    if (ligado) setTerceiroDigitado(editando?.linha.terceiroNome ?? '');
+    if (ligado) setTerceiroDigitado(terceiroInicial);
     setEhReembolso(ligado);
     if (ligado && categoriaTerceiros) setCategoriaId(categoriaTerceiros.id);
   }
@@ -254,6 +269,65 @@ function Formulario({
       : (editando.linha.membroId ?? membros[0]?.id ?? 'CONJUNTO')
     : (membros[0]?.id ?? 'CONJUNTO');
 
+  // A lista e controlada, e Quem adiantou acompanha: ver docs/decisoes.md, A lista de partes e controlada.
+  const [partes, setPartes] = useState<LinhaDaParte[] | null>(divisaoDaLinha ? linhasDaDivisao(divisaoDaLinha) : null);
+  const [valorTexto, setValorTexto] = useState(
+    editando ? formatarValorDoCampo(editando.linha.lancamentoValorCentavos) : '',
+  );
+  const [deQuem, setDeQuem] = useState(escopoPadrao);
+  const [adiantou, setAdiantou] = useState(
+    divisaoDaLinha
+      ? divisaoDaLinha.escopo === 'CONJUNTO'
+        ? DESTINO_CONJUNTO
+        : (divisaoDaLinha.membroId ?? membros[0]?.id ?? DESTINO_CONJUNTO)
+      : escopoPadrao,
+  );
+
+  const terceiroNaDivisao = partes !== null && temTerceiro(partes);
+  const valorDaCompra = centavosDoTexto(valorTexto) ?? 0;
+  const adiantouDoPainel = quemAdiantouDe(terceiroNaDivisao ? adiantou : DESTINO_CONJUNTO);
+  const lidas = partes ? lerLinhas(partes) : null;
+  const resumoDasPartes = partes ? descreverSoma(somaDasLinhas(partes), valorDaCompra) : '';
+  const problemaAgora =
+    lidas === null ? null : lidas.ok ? problemaDasPartes(lidas.partes, valorDaCompra, adiantouDoPainel) : lidas.erro;
+
+  function linhaVazia(): LinhaDaParte {
+    return { chave: crypto.randomUUID(), destino: '', terceiroNome: '', valorTexto: '' };
+  }
+
+  function dividir() {
+    const primeira: LinhaDaParte = ehReembolso
+      ? { chave: crypto.randomUUID(), destino: DESTINO_TERCEIRO, terceiroNome: terceiroDigitado, valorTexto }
+      : { chave: crypto.randomUUID(), destino: deQuem, terceiroNome: '', valorTexto };
+    setAdiantou(deQuem);
+    setEhReembolso(false);
+    setPartes([primeira, linhaVazia()]);
+  }
+
+  function acrescentarParte() {
+    const nova = linhaVazia();
+    setPartes((atuais) => (atuais ? [...atuais, nova] : atuais));
+  }
+
+  // Sobrou uma parte: o painel volta ao formato sem divisao, com o destino dela.
+  function mudarPartes(novas: LinhaDaParte[]) {
+    const [unica] = novas;
+    if (novas.length !== 1 || !unica) {
+      setPartes(novas);
+      return;
+    }
+    if (unica.destino === DESTINO_TERCEIRO) {
+      setDeQuem(adiantou);
+      setEhReembolso(true);
+      setTerceiroInicial(unica.terceiroNome);
+      setTerceiroDigitado(unica.terceiroNome);
+    } else {
+      if (unica.destino !== '') setDeQuem(unica.destino);
+      setEhReembolso(false);
+    }
+    setPartes(null);
+  }
+
   // onSubmit e nao action={}: o React 19 reseta os campos nao controlados ao fim da transicao.
   // Ver docs/api/componentes.md#despesaspainel-lancamentotsx
   function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -278,7 +352,35 @@ function Formulario({
       return;
     }
 
-    const escopo = String(dados.get('escopo'));
+    let partesLidas: ParteDigitada[] | null = null;
+    if (partes !== null && !soValor) {
+      const lidasAgora = lerLinhas(partes);
+      if (!lidasAgora.ok) {
+        setErro(lidasAgora.erro);
+        return;
+      }
+      const problema = validarPartes(lidasAgora.partes, valorCentavos, adiantouDoPainel);
+      if (problema) {
+        setErro(problema);
+        return;
+      }
+      partesLidas = lidasAgora.partes;
+    }
+
+    if (soValor && divisaoDaLinha) {
+      const problema = validarPartes(
+        escalarPartes(partesDaDivisao(divisaoDaLinha), valorCentavos),
+        valorCentavos,
+        { escopo: divisaoDaLinha.escopo, membroId: divisaoDaLinha.membroId },
+      );
+      if (problema) {
+        setErro(problema);
+        return;
+      }
+    }
+
+    const escopoDoPainel =
+      partesLidas === null ? String(dados.get('escopo')) : terceiroNaDivisao ? adiantou : DESTINO_CONJUNTO;
     const camposComuns: CamposComuns =
       soValor && editando
         ? { ...camposDaLinha(editando.linha, competencia), valorCentavos }
@@ -291,13 +393,14 @@ function Formulario({
               totalFixo && editando
                 ? editando.linha.numeroParcelas
                 : Number(dados.get('numeroParcelas') ?? 1),
-            escopo: escopo === 'CONJUNTO' ? 'CONJUNTO' : 'PESSOAL',
+            escopo: escopoDoPainel === DESTINO_CONJUNTO ? 'CONJUNTO' : 'PESSOAL',
             contaId: String(dados.get('contaId') ?? ''),
             categoriaId,
-            ...(escopo === 'CONJUNTO' ? {} : { membroId: escopo }),
-            ehReembolso,
+            ...(escopoDoPainel === DESTINO_CONJUNTO ? {} : { membroId: escopoDoPainel }),
+            ehReembolso: partesLidas === null && ehReembolso,
             // O nome so viaja com a marca ligada: desligar e salvar tem que desfazer a ligacao.
-            ...(ehReembolso ? { terceiroNome: String(dados.get('terceiroNome') ?? '') } : {}),
+            ...(partesLidas === null && ehReembolso ? { terceiroNome: String(dados.get('terceiroNome') ?? '') } : {}),
+            ...(partesLidas ? { partes: partesLidas } : {}),
             fatura,
           };
 
@@ -430,27 +533,49 @@ function Formulario({
               required
               permitirNegativo
               valorInicial={editando ? editando.linha.lancamentoValorCentavos : null}
+              onMudar={setValorTexto}
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="campo-escopo">De quem</Label>
-            <Select name="escopo" required defaultValue={escopoPadrao} disabled={soValor}>
-              <SelectTrigger id="campo-escopo" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {membros.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.nome}
-                  </SelectItem>
-                ))}
-                <SelectItem value="CONJUNTO">Conjunto</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          {partes === null ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="campo-escopo">De quem</Label>
+              <Select name="escopo" required defaultValue={deQuem} onValueChange={setDeQuem} disabled={soValor}>
+                <SelectTrigger id="campo-escopo" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {membros.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.nome}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="CONJUNTO">Conjunto</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          ) : terceiroNaDivisao ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="campo-adiantou">Quem adiantou</Label>
+              <Select name="escopo" required defaultValue={adiantou} onValueChange={setAdiantou} disabled={soValor}>
+                <SelectTrigger id="campo-adiantou" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {membros.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.nome}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="CONJUNTO">Conjunto</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div aria-hidden="true" />
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="campo-parcelas">Parcelas</Label>
             {/* key remonta o campo ao bloquear: desabilitado, ele mostra o total que sera gravado. */}
@@ -555,56 +680,76 @@ function Formulario({
         </div>
 
         <div className="mt-4 space-y-3 rounded-caixa border border-borda-suave bg-superficie-alta p-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-0.5">
-              <Label htmlFor="campo-reembolso" className="text-sm">
-                Alguém vai devolver
-              </Label>
-              <p id="ajuda-reembolso" className="text-xs text-tinta-fraca">
-                Continua na fatura do cartão e sai do gasto de vocês, na linha{' '}
-                <strong className="font-medium">A receber</strong> do Resumo.
-              </p>
-            </div>
-            <Switch
-              id="campo-reembolso"
-              checked={ehReembolso}
-              disabled={soValor}
-              onCheckedChange={alternarReembolso}
-              aria-describedby="ajuda-reembolso"
-            />
-          </div>
+          {partes === null ? (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="campo-reembolso" className="text-sm">
+                    Alguém vai devolver
+                  </Label>
+                  <p id="ajuda-reembolso" className="text-xs text-tinta-fraca">
+                    Continua na fatura do cartão e sai do gasto de vocês, na linha{' '}
+                    <strong className="font-medium">A receber</strong> do Resumo.
+                  </p>
+                </div>
+                <Switch
+                  id="campo-reembolso"
+                  checked={ehReembolso}
+                  disabled={soValor}
+                  onCheckedChange={alternarReembolso}
+                  aria-describedby="ajuda-reembolso"
+                />
+              </div>
 
-          {ehReembolso && (
-            <div className="space-y-1.5">
-              <Label htmlFor="campo-terceiro" className="text-xs font-normal text-tinta-fraca">
-                Quem vai devolver
-              </Label>
-              <Input
-                key={editando?.linha.lancamentoId ?? 'novo'}
-                id="campo-terceiro"
-                name="terceiroNome"
-                list="terceiros-sugeridos"
-                autoComplete="off"
-                disabled={soValor}
-                maxLength={MAXIMO_DO_NOME_DO_TERCEIRO}
-                placeholder="Nome"
-                defaultValue={editando?.linha.terceiroNome ?? ''}
-                onInput={(evento) => setTerceiroDigitado(evento.currentTarget.value)}
-                aria-describedby={avisoDoTerceiro ? 'aviso-terceiro' : undefined}
-              />
-              <datalist id="terceiros-sugeridos">
-                {terceirosSugeridos.map((t) => (
-                  <option key={t.id} value={t.nome} />
-                ))}
-              </datalist>
-              {avisoDoTerceiro && (
-                <p id="aviso-terceiro" className="text-xs text-tinta-fraca">
-                  {avisoDoTerceiro}
-                </p>
+              {ehReembolso && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="campo-terceiro" className="text-xs font-normal text-tinta-fraca">
+                    Quem vai devolver
+                  </Label>
+                  <Input
+                    key={editando?.linha.lancamentoId ?? 'novo'}
+                    id="campo-terceiro"
+                    name="terceiroNome"
+                    list="terceiros-sugeridos"
+                    autoComplete="off"
+                    disabled={soValor}
+                    maxLength={MAXIMO_DO_NOME_DO_TERCEIRO}
+                    placeholder="Nome"
+                    defaultValue={terceiroInicial}
+                    onInput={(evento) => setTerceiroDigitado(evento.currentTarget.value)}
+                    aria-describedby={avisoDoTerceiro ? 'aviso-terceiro' : undefined}
+                  />
+                  {avisoDoTerceiro && (
+                    <p id="aviso-terceiro" className="text-xs text-tinta-fraca">
+                      {avisoDoTerceiro}
+                    </p>
+                  )}
+                </div>
               )}
-            </div>
+
+              <Button type="button" variant="outline" size="sm" onClick={dividir} disabled={soValor || pendente}>
+                Dividir a compra
+              </Button>
+            </>
+          ) : (
+            <PartesDaCompra
+              linhas={partes}
+              membros={membros}
+              terceiros={terceiros}
+              resumo={resumoDasPartes}
+              problema={problemaAgora}
+              desabilitado={soValor || pendente}
+              onMudar={mudarPartes}
+              onAcrescentar={acrescentarParte}
+            />
           )}
         </div>
+
+        <datalist id="terceiros-sugeridos">
+          {terceirosSugeridos.map((t) => (
+            <option key={t.id} value={t.nome} />
+          ))}
+        </datalist>
       </div>
 
       <SheetFooter className="gap-3 border-t border-borda-suave">

@@ -281,6 +281,17 @@ terceiro vem do original, então não há o que avisar nem o que exigir. O nome 
 a marca ligada: desligar e salvar tem que desfazer a ligação no banco, e não deixá-la pendurada
 num lançamento comum.
 
+**A compra dividida.** O botão *Dividir a compra*, embaixo de *Alguém vai devolver*, troca o *De
+quem* e o reembolso pela lista de partes (`PartesDaCompra`): a primeira com o destino de agora e
+o valor inteiro, a segunda vazia. Com parte de terceiro aparece *Quem adiantou*, com
+`name="escopo"`; sem ela, o painel manda `CONJUNTO`. Remover até sobrar uma parte volta ao
+formato sem divisão, com o destino dela (o terceiro volta como reembolso, com quem adiantou no
+*De quem*). Editar uma compra dividida abre a lista com as partes gravadas, de qualquer linha
+dela. Em *só esta* a lista aparece desabilitada, e o painel confere as partes escaladas ao valor
+novo antes de mandar. **A lista é controlada**, e o `<datalist>` dos terceiros vale para o
+reembolso e para as partes. Ver
+[a lista de partes é controlada](../decisoes.md#a-lista-de-partes-é-controlada).
+
 ## despesas/controle-alcance.tsx
 
 Componente de cliente. O alcance de uma edição ou exclusão de parcelado: só a parcela clicada,
@@ -415,6 +426,44 @@ A descrição que a grade mostra: a gravada, mais o nome do terceiro quando o la
 terceiro e tem um, como em "presente 03/10 - Fulana". É só exibição: a descrição gravada não
 muda, e o painel de edição continua mostrando descrição e terceiro nos seus campos. O nome vem
 do cadastro de terceiros, então renomear em Configurações muda a linha.
+
+## despesas/partes-do-painel.ts
+
+As linhas da lista de partes do painel, puras e testadas sem tela. Uma `LinhaDaParte` é o que a
+pessoa digitou: `destino` é o id de um membro, `CONJUNTO`, `TERCEIRO` ou `''` (ainda não
+escolhido), e o valor é o texto do campo.
+
+### `lerLinhas(linhas)`
+
+As linhas como o servidor recebe (`ParteDigitada`), ou a recusa *Escolha para quem é cada
+parte.* Valor vazio vira zero, e a validação do domínio recusa com a frase dela.
+
+### `linhasDaDivisao(divisao)`, `partesDaDivisao(divisao)`
+
+A divisão gravada (de `LinhaGrade.divisao`) como linhas do painel, e como partes para conferir
+*só esta*. As linhas abertas de uma divisão usam o id da parte como chave.
+
+### `centavosDoTexto(texto)`, `somaDasLinhas(linhas)`, `temTerceiro(linhas)`, `quemAdiantouDe(valor)`
+
+O valor de um campo (nulo se vazio ou ilegível), a soma para o totalizador, se há parte de
+terceiro (e portanto *Quem adiantou*), e o valor do seletor como `QuemAdiantou`.
+
+### `AVISO_DO_TERCEIRO`, `DESTINO_CONJUNTO`, `DESTINO_TERCEIRO`
+
+Os avisos *Novo* e *Arquivado* do nome do terceiro, que o reembolso e as partes mostram, e os
+dois destinos que não são membro, como o seletor os guarda.
+
+## despesas/partes-da-compra.tsx
+
+### `PartesDaCompra(props)`
+
+A lista de partes: cada linha com o destino, o nome do terceiro (com sugestões e os avisos), o
+valor no campo de app de banco e o botão de remover; *+ Parte* até `MAXIMO_DE_PARTES`; embaixo,
+o totalizador (`resumo`, de `descreverSoma`) e o que impede salvar (`problema`). Controlada: o
+estado é do painel, que decide o que fazer quando sobra uma parte.
+
+- **O nome do terceiro de cada parte não tem `name`**: o painel lê a lista pelo estado, e um
+  `name="terceiroNome"` se misturaria com o do reembolso sem divisão no `FormData`.
 
 ## despesas/dialogo-exclusao.tsx
 
