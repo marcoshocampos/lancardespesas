@@ -392,12 +392,17 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   versão sobe), as de depois viram um lançamento separado, e o alcance vira um lançamento novo
   com a entrada nova e as parcelas regeradas. É isso que deixa editar dezembro com novembro
   travado. As marcas de cada parcela (`cancelada` e `reembolsoRecebido`) são preservadas pelo
-  número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro. As partes são
+  número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro (dividir um
+  reembolso o leva para a parte, como descrito adiante). As partes são
   da compra e seguem os três alcances: *todas* troca as partes; *esta e as seguintes* dá ao
   pedaço novo as partes novas e deixa as antigas no anterior; *só esta* não lê as partes
   digitadas: usa as do original, escaladas ao valor novo por
   [`escalarPartes`](dominio.md#escalarpartespartes-valorcentavos-partedigitada), sem resolver
-  nome. Salvar sem mudança compara também as partes, com o terceiro procurado sem criar.
+  nome. Salvar sem mudança compara também as partes, com o terceiro procurado sem criar. **O recebido acompanha o terceiro e o número da parcela.**
+  Continua o recebido de quem continua na compra, e sai o de quem saiu. Dividir um reembolso leva
+  o recebido de cada parcela para a parte do mesmo terceiro, e desfazer a divisão o traz de volta
+  para a parcela. O reembolso que segue inteiro guarda o recebido mesmo trocando o terceiro, como
+  antes das partes.
 - **"Só esta":** a tela só pode mudar o valor. Todo o resto vem do original, a Fatura inclusive
   (recalculada da própria linha), e o terceiro é o do original, nulo inclusive; assim a tela não
   forja outra mudança mandando campos a mais, e exigir o nome travaria o valor de um reembolso
@@ -438,11 +443,8 @@ Manda para a lixeira um lançamento inteiro, ou só parte de um parcelado.
 - **Regra:** `NO_LUGAR` preenche `deletadoEm` e sobe a versão. `DIVIDIR` encolhe o original, move
   as parcelas de depois para um lançamento vivo e as do alcance para um lançamento que **nasce
   excluído**; a lixeira o restaura como qualquer outro. A barreira olha só as linhas que saem
-  dos meses. **O recebido acompanha o terceiro e o número da parcela.** Continua o recebido de
-  quem continua na compra, e sai o de quem saiu. Dividir um reembolso leva o recebido de cada
-  parcela para a parte do mesmo terceiro, e desfazer a divisão o traz de volta para a parcela.
-  O reembolso que segue inteiro guarda o recebido mesmo trocando o terceiro, como antes das
-  partes.
+  dos meses. Excluir e restaurar levam a compra inteira, com as partes e o recebido de cada
+  parte.
 - **Recusa:** `CONFLITO` e `FATURA_TRAVADA`.
 
 ### `marcarReembolso(id, versao, numero, recebido, parteId?): Promise<ResultadoGravacao | { ok: false, motivo: 'NAO_E_REEMBOLSO' }>`
