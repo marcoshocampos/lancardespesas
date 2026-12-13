@@ -956,8 +956,11 @@ decisão em [a seção "A receber" não guarda data](../decisoes.md#a-seção-a-
 - **O interruptor é otimista.** `ItemAReceber` guarda `recebido` em estado local e o troca na
   hora; se o servidor recusar (`CONFLITO` ou falha), volta atrás e avisa por `toast`. Sem isso o
   controle fica parado por meio segundo, e a pessoa clica de novo, mandando a marca contrária.
-  Chama `acaoMarcarReembolso` ([`actions/lancamento.ts`](servidor.md#actionslancamentots)) com a
-  `versao` da linha.
+  Chama `acaoMarcarReembolso` ([`actions/lancamento.ts`](servidor.md#actionslancamentots)). A
+  seção guarda, por lançamento, a `versao` que o servidor devolveu e a marca de um interruptor em
+  andamento; cada item manda a maior entre a `versao` da linha e a devolvida. Enquanto um
+  interruptor do lançamento está em andamento, os outros dele ficam desabilitados: as partes da
+  mesma compra dividem a `versao` do lançamento, e a segunda marca mandaria a velha.
 
 ## resumo/trava-fatura.tsx
 

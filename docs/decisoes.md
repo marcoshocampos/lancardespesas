@@ -1039,8 +1039,9 @@ A fatia de cada parte numa parcela não é gravada: sai de `fatiasDaParcela` na 
 cota do rateio. A proporção é sobre **a soma das partes**, e não sobre o valor da compra: se as
 duas coisas divergirem (o código do bloco 2, numa volta pela Vercel, muda o valor de uma compra
 dividida sem saber das partes), cada parcela continua somando certo, e o painel pede para
-acertar as partes na próxima edição. A sobra de centavos vai para a primeira parte, pela mesma
-razão da sobra do rateio.
+acertar as partes na próxima edição, quando a compra não tem parte Conjunto ou quem adiantou é
+Conjunto (nos demais, vale o caso dos rateios, na spec, seção 5.3). A sobra de centavos vai para
+a primeira parte, pela mesma razão da sobra do rateio.
 
 **Não grave a fatia "para a leitura ficar mais simples".** Gravada, ela teria que ser regravada
 em toda edição de valor, de parcelas e de partes, e divergiria da parcela na primeira que

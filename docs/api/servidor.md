@@ -561,13 +561,12 @@ número de parcela.
 
 Um reembolso que cai no mês, para a seção *A receber de terceiros*.
 
-- `valorCentavos` é o valor **da parcela**, e não o do lançamento: é o que cai neste mês. Numa
-  compra dividida é a **fatia da parte**.
+- `valorCentavos` é o valor **da parcela**, e não o do lançamento: é o que cai neste mês.
 - `membroNome` é quem pagou, `null` em conjunto. `terceiroId` e `terceiroNome` são o terceiro que
   vai devolver, `null` em reembolso antigo sem terceiro.
 - `recebido` é se já devolveram **esta** parcela; num parcelado, cada mês tem o seu.
 - `parteId` é a parte de terceiro desta linha, numa compra dividida (`null` sem divisão); é com
-  ele que a marca de recebido vai para a parte certa. `valorCentavos` é então a **fatia** da
+  ele que a marca de recebido vai para a parte certa. Nela, `valorCentavos` é a **fatia** da
   parte, e `parcelaValorCentavos`, a parcela inteira, que a segunda linha mostra como *parte de
   R$ X*.
 - Na parte de terceiro, `escopo` e `membroNome` são os de **quem adiantou**.
@@ -1000,15 +999,16 @@ Exclui por [`excluirLancamento`](#excluirlancamentoid-versao-alcance--todas-nume
 com `alcance` e `numero` validados como na edição. Revalida `/despesas`. Devolve `ok`, `CONFLITO`
 ou `FATURA_TRAVADA`.
 
-### `acaoMarcarReembolso(dados): Promise<ResultadoGravacao | NAO_E_REEMBOLSO>`
+### `acaoMarcarReembolso(dados): Promise<ResultadoMarca>`
 
 Marca a parcela de um reembolso como devolvida (ou desfaz) por
 [`marcarReembolso`](#marcarreembolsoid-versao-numero-recebido-parteid-promiseresultadomarca).
 
-- **Regra:** `dados` é `{ id, versao, numero, recebido }`, com `numero` da parcela: o recebido é
-  de cada mês, e não do lançamento inteiro. Só revalida, e só quando grava, `/resumo` (que mostra
+- **Regra:** `dados` é `{ id, versao, numero, recebido, parteId? }`, com `numero` da parcela: o
+  recebido é de cada mês, e não do lançamento inteiro. `parteId` marca a parte de terceiro de uma
+  compra dividida. Só revalida, e só quando grava, `/resumo` (que mostra
   a lista) e `/despesas` (que mostra o selo de reembolso na linha).
-- **Devolve à tela:** `ok`, `CONFLITO` ou `NAO_E_REEMBOLSO`.
+- **Devolve à tela:** `ok` (com a `versao` nova do lançamento), `CONFLITO` ou `NAO_E_REEMBOLSO`.
 
 ### `acaoRestaurarLancamento(id, versao): Promise<ResultadoGravacao>`
 

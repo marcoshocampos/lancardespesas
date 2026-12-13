@@ -227,8 +227,9 @@ coluna. Como o campo sai do `schema.prisma` já neste bloco, os testes de banco 
   `CONJUNTO`; uma compra de quem adiantou com parte Conjunto volta ao bloco 3 sem rateio, e a
   leitura do mês lança "Rateio exige ao menos um membro": Despesas e Resumo quebram em todo mês
   dessa compra, e só SQL conserta. Editar ou excluir com alcance deixa pedaços sem partes, com a
-  parte do terceiro contada como gasto do casal. Se só o valor mudar, as fatias continuam somando
-  a parcela (2.1), e o painel pede para acertar as partes na próxima edição.
+  parte do terceiro contada como gasto do casal. Se só o valor mudar, e a compra não tem parte
+  Conjunto ou quem adiantou é Conjunto, as fatias continuam somando a parcela (2.1), e o painel
+  pede para acertar as partes na próxima edição; nos demais casos vale o dos rateios, acima.
 - **Para antes do bloco 3, depois da segunda migration**: não há volta ao bloco 2. Sem a coluna
   `devedorNome`, toda leitura de `Lancamento` do bloco 2 quebra (o Prisma seleciona todo escalar
   do schema): a grade, `lerOriginal` e a lixeira, e não só a gravação de reembolso. Fica
