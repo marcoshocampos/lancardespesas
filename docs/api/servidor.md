@@ -390,7 +390,7 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   rateio. `DIVIDIR` **parte** o lançamento: o original fica com as parcelas de antes (e a
   versão sobe), as de depois viram um lançamento separado, e o alcance vira um lançamento novo
   com a entrada nova e as parcelas regeradas. É isso que deixa editar dezembro com novembro
-  travado. As marcas de cada parcela (`cancelada` e `reembolsoRecebido`) são preservadas pelo
+  travado. As marcas de cada parcela (`cancelada`, `reembolsoRecebido` e `pago`) são preservadas pelo
   número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro (dividir um
   reembolso o leva para a parte, como descrito adiante). As partes são
   da compra e seguem os três alcances: *todas* troca as partes; *esta e as seguintes* dá ao
@@ -406,6 +406,9 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   (recalculada da própria linha), e o terceiro é o do original, nulo inclusive; assim a tela não
   forja outra mudança mandando campos a mais, e exigir o nome travaria o valor de um reembolso
   antigo.
+- **Regra, do pago:** só segue quando a conta **nova** é Externa. Trocar para cartão apaga o pago
+  das parcelas regeradas; de cartão para Externa, elas nascem *a pagar*. O pedaço que `separar`
+  leva sem editar mantém a marca, porque leva as próprias parcelas.
 - **Salvar sem mudar:** quando dividiria e a divisão não mudaria nada (os campos que
   `camposGravaveis` escreveria, a faixa e as linhas, número a número, em valor e mês, são os de
   hoje), devolve `{ ok: true }` sem escrever e sem gastar a versão, antes da barreira. Dividir
@@ -536,6 +539,8 @@ mostra parcela, nunca lançamento** ([decisão](../decisoes.md#a-grade-mostra-pa
 - `terceiroNome` é o do cadastro; `null` em lançamento comum e em reembolso antigo, gravado
   antes de o terceiro ser obrigatório, sem nome.
 - `versao` é a do lançamento, para o lock otimista da edição.
+- `pago` é a marca de pago da parcela, só em conta Externa; `null` em conta de cartão, onde não
+  existe. Numa compra dividida, todas as partes da mesma parcela trazem a mesma.
 
 ### `ParteDaDivisao`, `DivisaoDaCompra`
 

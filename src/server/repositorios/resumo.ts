@@ -39,6 +39,7 @@ export type LinhaGrade = {
   parcelaValorCentavos: number;
   contaId: string;
   contaNome: string;
+  pago: boolean | null;
   ehReembolso: boolean;
   terceiroNome: string | null;
   parte: ParteDaDivisao | null;
@@ -104,7 +105,7 @@ export async function carregarLinhasDaGrade(
         include: {
           membro: { select: { nome: true } },
           categoria: { select: { nome: true } },
-          conta: { select: { nome: true } },
+          conta: { select: { nome: true, tipo: true } },
           terceiro: { select: { nome: true } },
           partes: {
             orderBy: { ordem: 'asc' },
@@ -135,6 +136,7 @@ export async function carregarLinhasDaGrade(
       parcelaValorCentavos: p.valorCentavos,
       contaId: l.contaId,
       contaNome: l.conta.nome,
+      pago: l.conta.tipo === 'EXTERNA' ? p.pago : null,
     };
 
     if (l.partes.length === 0) {

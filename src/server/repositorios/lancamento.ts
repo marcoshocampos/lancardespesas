@@ -258,13 +258,19 @@ function lerOriginal(db: ClienteBanco, id: string) {
 type Marcas = {
   cancelados: ReadonlySet<number>;
   recebidos: ReadonlySet<number>;
+  pagos: ReadonlySet<number>;
   // So o mapa por terceiro: o recebido so volta na parte, ou no reembolso inteiro, do mesmo terceiro.
   recebidosPorTerceiro: ReadonlyMap<string, ReadonlySet<number>>;
 };
 
-const SEM_MARCAS: Marcas = { cancelados: new Set(), recebidos: new Set(), recebidosPorTerceiro: new Map() };
+const SEM_MARCAS: Marcas = {
+  cancelados: new Set(),
+  recebidos: new Set(),
+  pagos: new Set(),
+  recebidosPorTerceiro: new Map(),
+};
 
-function marcasDe(original: Original, saem: Original['parcelas']): Marcas {
+function marcasDe(original: Original, saem: Original['parcelas'], contaExterna: boolean): Marcas {
   const numeros = new Set(saem.map((l) => l.numero));
   const recebidos = new Set(saem.filter((l) => l.reembolsoRecebido).map((l) => l.numero));
   const recebidosPorTerceiro = new Map<string, ReadonlySet<number>>();
@@ -277,6 +283,7 @@ function marcasDe(original: Original, saem: Original['parcelas']): Marcas {
   return {
     cancelados: new Set(saem.filter((l) => l.cancelada).map((l) => l.numero)),
     recebidos,
+    pagos: contaExterna ? new Set(saem.filter((l) => l.pago).map((l) => l.numero)) : new Set(),
     recebidosPorTerceiro,
   };
 }
@@ -298,6 +305,7 @@ async function gravarParcelas(
       ...p,
       lancamentoId,
       cancelada: marcas.cancelados.has(p.numero),
+      pago: marcas.pagos.has(p.numero),
       // O reembolso que segue inteiro guarda o recebido mesmo trocando o terceiro, como antes das partes.
       reembolsoRecebido:
         inteiro && (marcas.recebidos.has(p.numero) || recebeu(marcas, reembolso.terceiroId, p.numero)),
@@ -586,7 +594,8 @@ export async function editarLancamento(
     });
     if (alteradas.count === 0) return conflito(tx, id);
 
-    const marcas = marcasDe(original, saem);
+    const contaNova = await tx.conta.findUnique({ where: { id: efetiva.contaId }, select: { tipo: true } });
+    const marcas = marcasDe(original, saem, contaNova?.tipo === 'EXTERNA');
     await tx.parcela.deleteMany({
       where: { lancamentoId: id, numero: { gte: plano.alcance.inicial, lte: plano.alcance.final } },
     });
