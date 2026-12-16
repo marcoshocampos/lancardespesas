@@ -5,16 +5,23 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 
 ## Onde estamos
 
+**Em 2026-12-16 o bloco B da segunda lista de melhorias — a mensagem de cobrança por terceiro —
+entrou na `main` e foi publicado, junto com o bloco A, num push só e sem migration.** O plano era
+esperar o bloco C para subir os três juntos; o usuário pediu o push de A e B antes. Cada
+terceiro do *A receber* ganhou o botão *Copiar cobrança*, que copia uma mensagem pronta para o
+WhatsApp. O desenho está em
+[`specs/2026-12-16-mensagem-de-cobranca-design.md`](specs/2026-12-16-mensagem-de-cobranca-design.md),
+e a conferência na tela, que é do usuário, no Passo 19 de [`verificacao-visual.md`](verificacao-visual.md).
+O próximo é o bloco C (pago em lançamento de conta Externa, que hoje não existe); depois, o
+export do Despesas em PDF e Excel.
+
 **Em 2026-12-16 o bloco A da segunda lista de melhorias — recorrentes por pessoa e desmarcar por
-seção — entrou na `main`, sem migration e ainda sem push.** Por escolha do usuário, os blocos A,
-B e C sobem juntos num push só, e só então a Vercel publica; até lá, o Passo 18 espera. A tela de
+seção — entrou na `main` e foi publicado junto com o bloco B, sem migration.** Os Passos 18 e 19
+esperam a conferência do usuário na tela. A tela de
 Recorrentes ganhou as seções do Despesas, com a contagem e o total das ativas no cabeçalho, e cada
 seção do Despesas ganhou o botão *Desmarcar (N)*. O desenho está em
 [`specs/2026-12-16-recorrentes-por-pessoa-e-desmarcar-design.md`](specs/2026-12-16-recorrentes-por-pessoa-e-desmarcar-design.md),
 e a conferência na tela, que é do usuário, no Passo 18 de [`verificacao-visual.md`](verificacao-visual.md).
-Os próximos são o bloco B (mensagem de cobrança por terceiro no Resumo, com o modelo da mensagem a
-decidir com o usuário) e o bloco C (pago em lançamento de conta Externa, que hoje não existe);
-depois, o export do Despesas em PDF e Excel. A ordem está na seção 1 da spec.
 
 **Em 2026-12-13 o bloco 3 (compra dividida) entrou na `main` e foi publicado, e em 2026-12-15 o
 usuário o conferiu na tela, no Passo 17 de [`verificacao-visual.md`](verificacao-visual.md).**
@@ -180,15 +187,15 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 324 passando e 126 pulados.** Saída literal:
+**`npm test` hoje: 332 passando e 126 pulados.** Saída literal:
 
 ```
- Test Files  23 passed | 7 skipped (30)
-      Tests  324 passed | 126 skipped (450)
+ Test Files  24 passed | 7 skipped (31)
+      Tests  332 passed | 126 skipped (458)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-16**: `450 passed
-(450)`, os 324 de cima mais os 126 de banco. A branch de teste do Neon estava vazia, como
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-16**: `458 passed
+(458)`, os 332 de cima mais os 126 de banco. A branch de teste do Neon estava vazia, como
 a armadilha 19 de [`arquitetura.md`](arquitetura.md) exige.
 
 Os 126 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete

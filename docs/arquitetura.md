@@ -48,6 +48,7 @@ Funções puras. Argumentos entram, valor sai. **Nada de Prisma, `fetch`, `Date.
 | `recorrencia.ts` | A data da recorrente e a triagem do que falta lançar, puras | [dominio.md#recorrenciats](api/dominio.md#recorrenciats) |
 | `terceiro.ts` | Quem vai devolver um reembolso é cadastro: o nome aparado, a chave sem acento e sem caixa que decide se dois nomes são o mesmo, e o que acontece com o nome digitado | [dominio.md#terceirots](api/dominio.md#terceirots) |
 | `a-receber.ts` | O agrupamento da seção *A receber de terceiros*: um grupo por terceiro, em ordem alfabética, *Sem terceiro* por último, com o aberto e o total de cada um | [dominio.md#a-receberts](api/dominio.md#a-receberts) |
+| `cobranca.ts` | A mensagem de cobrança de um terceiro, pronta para colar no WhatsApp: só o em aberto, a data de cada compra, um total só | [dominio.md#cobrancats](api/dominio.md#cobrancats) |
 | `partes.ts` | A compra dividida: a fatia de cada parte na parcela, a validação das partes e o desdobramento de uma parcela em itens para o Resumo, a grade, o A receber e os gráficos | [dominio.md#partests](api/dominio.md#partests) |
 | `busca.ts` | A busca por texto ou valor, sem acento, e o mês para onde o clique leva | [dominio.md#buscats](api/dominio.md#buscats) |
 | `graficos.ts` | As três agregações dos gráficos, puras | [dominio.md#graficosts](api/dominio.md#graficosts) |
@@ -231,7 +232,7 @@ coisa ali.
 | `cartoes-resumo.tsx` | não | Os cartões do topo: total por membro e fatura por cartão |
 | `matriz-resumo.tsx` | não | A matriz de pessoas por contas, em bandas |
 | `conferencia-fatura.tsx` | **sim** | O valor do extrato e a diferença |
-| `secao-a-receber.tsx` | **sim** | Os reembolsos do mês agrupados por terceiro (`agruparPorTerceiro`), cada grupo com o em aberto, e o interruptor de recebido em cada item |
+| `secao-a-receber.tsx` | **sim** | Os reembolsos do mês agrupados por terceiro (`agruparPorTerceiro`), cada grupo com o em aberto e, quando há algo em aberto, o botão *Copiar cobrança* no cabeçalho; e o interruptor de recebido em cada item |
 | `trava-fatura.tsx` | **sim** | Fechar e reabrir o mês, com confirmação nos dois |
 | `selo-conferencia.tsx` | não | Texto e cor para cada situação que `conferir` devolve |
 

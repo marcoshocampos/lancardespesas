@@ -249,6 +249,7 @@ describe.skipIf(!podeDestruir)('compra dividida', () => {
       expect(linha?.parteId).toBeNull();
       expect(linha?.valorCentavos).toBe(30000);
       expect(linha?.parcelaValorCentavos).toBe(30000);
+      expect(linha?.dataCompra).toBe('2026-08-01');
     });
 
     it('a busca casa por qualquer terceiro da compra e mostra os dois nomes', async () => {

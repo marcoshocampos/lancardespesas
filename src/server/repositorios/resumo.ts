@@ -191,6 +191,7 @@ export type LinhaAReceber = {
   lancamentoId: string;
   versao: number;
   descricao: string;
+  dataCompra: string;
   valorCentavos: number;
   numero: number;
   numeroParcelas: number;
@@ -225,6 +226,7 @@ export async function carregarReembolsosDaCompetencia(
           id: true,
           versao: true,
           descricao: true,
+          dataCompra: true,
           numeroParcelas: true,
           escopo: true,
           membroId: true,
@@ -256,6 +258,7 @@ export async function carregarReembolsosDaCompetencia(
       lancamentoId: l.id,
       versao: l.versao,
       descricao: l.descricao,
+      dataCompra: l.dataCompra,
       numero: p.numero,
       numeroParcelas: l.numeroParcelas,
       escopo: l.escopo,

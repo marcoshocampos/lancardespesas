@@ -559,6 +559,34 @@ entraram.
 - **Por quê:** agrupa pelo **id**, e não pelo nome. Dois terceiros nunca têm a mesma chave, mas o
   id é o que a linha carrega de certo.
 
+## cobranca.ts
+
+A mensagem de cobrança de um terceiro, para colar no WhatsApp, montada com os itens do grupo
+dele na seção *A receber de terceiros*. É pura porque soma dinheiro e porque o formato é regra: o
+texto exato está no [design](../specs/2026-12-16-mensagem-de-cobranca-design.md), seção 2.
+
+### `ItemDaCobranca`
+
+Tipo: `ItemDaCobranca`. O mínimo de um item: `dataCompra` (`AAAA-MM-DD`), `descricao`,
+`valorCentavos` (o que cai neste mês; numa compra dividida, a fatia da parte), `numero` e
+`numeroParcelas`, `parcelaValorCentavos` (a parcela inteira da compra), `parteId` (`null` sem
+divisão) e `recebido`. É estrutural: a `LinhaAReceber` do servidor cabe nele sem conversão, e o
+domínio não importa nada do servidor.
+
+### `montarCobranca(terceiroNome, itens): string | null`
+
+O texto da mensagem, ou `null` quando nenhum item está em aberto.
+
+- **Regra:** só os itens com `recebido` falso, na ordem em que chegaram (a da lista, por data da
+  compra). Cada um vira `• DD/MM · descrição (complemento) — R$ X`; o complemento junta
+  `parcela N/T` (só com mais de uma parcela) e `sua parte de R$ Y` (só em parte, com Y a parcela
+  inteira), e some quando não há nenhum dos dois. O total é a soma dos em aberto, entre
+  asteriscos para o negrito do WhatsApp, e aparece mesmo com um item só. Fecha com *Obrigado!*.
+- **Por quê:** a data é a da compra, e não o mês da competência, porque no cartão a competência é
+  o mês da fatura e confundiria quem lembra da compra noutro mês. Um total só, sem separar quem
+  pagou: o casal acerta entre si. A descrição vai como foi digitada, sem escapar asterisco. Ver
+  [a decisão](../decisoes.md#a-cobrança-é-copiada-com-um-total-só-e-a-data-de-cada-compra).
+
 ## partes.ts
 
 A compra dividida: uma compra cujo valor se divide em partes, cada uma com o seu destino. A parte
