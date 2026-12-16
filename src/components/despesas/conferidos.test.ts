@@ -3,6 +3,7 @@ import {
   alternarConferido,
   chaveDoArmazenamento,
   chaveDoConferido,
+  desmarcarConferidos,
   lerConferidos,
   serializarConferidos,
 } from './conferidos';
@@ -62,5 +63,26 @@ describe('serializarConferidos', () => {
     const texto = serializarConferidos(new Set(['b:2', 'a:1']));
     expect(texto).toBe('["a:1","b:2"]');
     expect([...lerConferidos(texto)]).toEqual(['a:1', 'b:2']);
+  });
+});
+
+describe('desmarcarConferidos', () => {
+  it('tira so as chaves pedidas e mantem as outras', () => {
+    const resultado = desmarcarConferidos(new Set(['a:1', 'b:2', 'c:3']), ['a:1', 'c:3']);
+    expect([...resultado]).toEqual(['b:2']);
+  });
+
+  it('ignora chave pedida que nao estava marcada', () => {
+    expect([...desmarcarConferidos(new Set(['a:1']), ['z:9'])]).toEqual(['a:1']);
+  });
+
+  it('com lista vazia, devolve as mesmas marcas', () => {
+    expect([...desmarcarConferidos(new Set(['a:1', 'b:2']), [])]).toEqual(['a:1', 'b:2']);
+  });
+
+  it('nao muda a lista recebida', () => {
+    const original = new Set(['a:1', 'b:2']);
+    desmarcarConferidos(original, ['a:1']);
+    expect([...original]).toEqual(['a:1', 'b:2']);
   });
 });
