@@ -583,10 +583,11 @@ pendurado numa conta sem fatura viraria lixo que alguém leria como regra depois
 
 **Decisão do usuário, 2026-10-14.** Saiu da lista de ausências do `estado.md`.
 
-A armadilha 12 de [`arquitetura.md`](arquitetura.md) continua descrevendo três pontos do código
-que se comportam mal com membro desconhecido — `calcularResumo`, `escopoPadrao` no painel, e as
-páginas que carregam membro com `where: { ativo: true }`. Ela deixou de ser um alerta para quem
-for construir e passou a ser a explicação de **por que não construir**: os três precisariam ser
+A armadilha 12 de [`arquitetura.md`](arquitetura.md) continua descrevendo quatro pontos do código
+que se comportam mal com membro desconhecido — `calcularResumo`, `escopoPadrao` no painel, as
+páginas que carregam membro com `where: { ativo: true }`, e o `agrupar` de
+`lista-recorrentes.tsx`. Ela deixou de ser um alerta para quem
+for construir e passou a ser a explicação de **por que não construir**: os quatro precisariam ser
 consertados juntos, e nenhum é alcançável enquanto a tela não existir.
 
 `Membro.ativo` segue no schema como rótulo na lista de Configurações, sem efeito.

@@ -279,7 +279,7 @@ Nenhuma dessas ausências é esquecimento; todas foram decididas ou registradas 
 - **Desativar pessoa não existe e NÃO SERÁ construído** — decisão do usuário em 2026-10-14.
   `editarMembro` grava só `nome` e `cor`, e `Membro.ativo` segue como rótulo na lista. A
   armadilha 12 de [`arquitetura.md`](arquitetura.md) continua valendo, mas como *não construa*:
-  são três pontos do código que se comportam mal com membro desconhecido, e nenhum deles é
+  são quatro pontos do código que se comportam mal com membro desconhecido, e nenhum deles é
   alcançável enquanto a tela não existir
 - **`Categoria.icone` existe no schema e não é usado em lugar nenhum**
 - **`Preferencia` não existe no banco**, por ser de Fase 2 — `Recorrente` passou a existir com a

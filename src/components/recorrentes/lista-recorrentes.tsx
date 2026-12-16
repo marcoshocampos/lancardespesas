@@ -272,8 +272,6 @@ function FormularioRecorrente({
 }
 
 function LinhaRecorrente({ recorrente, onEditar }: { recorrente: Recorrente; onEditar: () => void }) {
-  const dono = recorrente.escopo === 'CONJUNTO' ? 'Conjunto' : (recorrente.membro?.nome ?? 'sem pessoa');
-
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="min-w-0 flex-1">
@@ -282,7 +280,7 @@ function LinhaRecorrente({ recorrente, onEditar }: { recorrente: Recorrente; onE
           {!recorrente.ativa && <span className="ml-2 text-xs">(desativada)</span>}
         </p>
         <p className="mt-0.5 text-xs text-tinta-fraca">
-          {dono} · {recorrente.categoria.nome} · {recorrente.conta.nome} · dia {recorrente.diaDoMes} ·
+          {recorrente.categoria.nome} · {recorrente.conta.nome} · dia {recorrente.diaDoMes} ·
           desde {formatarCompetencia(recorrente.competenciaInicio)}
         </p>
       </div>

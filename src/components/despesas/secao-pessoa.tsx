@@ -169,6 +169,7 @@ export function SecaoPessoa({
   onAlternarMinimizada,
   onEditar,
 }: Props) {
+  const refMinimizar = useRef<HTMLButtonElement>(null);
   const vazia = grupo.quantidade === 0;
   const marcadas = grupo.itens
     .map((item) => chaveDoConferido(item.linha.lancamentoId, item.linha.numero, item.linha.parte))
@@ -184,6 +185,7 @@ export function SecaoPessoa({
             className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 hover:bg-realce"
           >
             <button
+              ref={refMinimizar}
               type="button"
               aria-expanded={!minimizada}
               className="flex cursor-pointer items-center gap-3 rounded-campo text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
@@ -207,6 +209,8 @@ export function SecaoPessoa({
                 onClick={(evento) => {
                   evento.stopPropagation();
                   onDesmarcar(marcadas);
+                  // O botao some ao desmarcar tudo: sem isto o foco cai no body.
+                  refMinimizar.current?.focus();
                 }}
                 aria-label={`Desmarcar ${marcadas.length} ${marcadas.length === 1 ? 'conferido' : 'conferidos'} de ${titulo}`}
               >

@@ -399,5 +399,6 @@ são olhadas, e as marcas de conferido ficam no navegador.
 - [ ] Minimize a seção do Nick e clique em **Desmarcar (1)**: a seção continua minimizada.
       Abra-a: nenhuma linha marcada.
 - [ ] Pelo teclado: Tab até o nome de uma seção e Enter minimiza e abre. Marque uma linha, Tab
-      até o **Desmarcar** e Enter desmarca, sem minimizar.
+      até o **Desmarcar** e Enter desmarca, sem minimizar, e o
+      foco volta ao nome da seção.
 - [ ] Clicar no subtotal de uma seção continua minimizando e abrindo.
