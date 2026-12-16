@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ChevronDown, Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { FaixaCor } from '@/components/ui/faixa-cor';
 import type { Grupo } from '@/domain/agrupamento';
 import { formatarBRL } from '@/domain/money';
 import type { FaturaTravada } from '@/domain/trava';
@@ -57,16 +58,6 @@ function AcoesLinha({ linha, competencia, travadas, onEditar }: AcoesLinhaProps)
       </Button>
       <DialogoExclusao linha={linha} competencia={competencia} travadas={travadas} />
     </div>
-  );
-}
-
-function FaixaCor({ cores }: { cores: readonly string[] }) {
-  return (
-    <span aria-hidden="true" className="flex h-5 w-1.5 shrink-0 overflow-hidden rounded-full">
-      {cores.map((cor, indice) => (
-        <span key={indice} className="flex-1" style={{ backgroundColor: cor }} />
-      ))}
-    </span>
   );
 }
 

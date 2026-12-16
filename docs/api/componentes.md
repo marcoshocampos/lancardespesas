@@ -1089,6 +1089,15 @@ seria a primeira dúvida de quem usa. A lista não tem título próprio: ela é 
 o `h1` da página já diz *Recorrentes*. O estado `aberto` é `null` (fechado), `'nova'` (criando)
 ou o id de quem está sendo editada.
 
+**Uma seção por pessoa e uma do Conjunto**, na ordem e com as chaves das seções do Despesas (o
+id do membro, ou `CHAVE_CONJUNTO`). As três aparecem sempre, mesmo vazias; a exceção é não haver
+recorrente nenhuma, que mostra só *Nenhuma recorrente cadastrada*. O cabeçalho tem a
+`FaixaCor`, o nome, *N ativas* e o total por mês das ativas — inclusive a que só começa num mês
+adiante: é o fixo cadastrado, e não o de um mês. A desativada fica na seção do dono, no fim, fora
+da contagem e do total. O `agrupar` roda duas vezes com a mesma ordem: com todas, para a lista;
+só com as ativas, para o cabeçalho. As seções não minimizam (decisão do usuário: a lista é curta).
+`membros` passa a trazer `cor`, para a faixa.
+
 - **Um formulário só, nos dois modos.** Ao contrário das contas, criar e editar têm exatamente
   os mesmos campos; a única diferença é o interruptor *Ativa*, que só faz sentido em quem já
   existe. Mudar o valor vale para os próximos meses, e o que já foi lançado não muda.
