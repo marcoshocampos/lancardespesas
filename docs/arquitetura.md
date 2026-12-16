@@ -198,11 +198,11 @@ de um componente de servidor viver dentro de um de cliente sem virar prop serial
 |---|---|---|
 | `chips-conta.tsx` | não | Filtro por conta, no topo da grade |
 | `grade-lancamentos.tsx` | **sim** | A grade do mês, uma linha por **parcela**; abre o painel e guarda os dois estados vazios |
-| `secao-pessoa.tsx` | **sim** | Um grupo da grade: cabeçalho-botão com a seta (`aria-expanded`), a cor do membro e o subtotal; as linhas, que somem quando minimizada, com o nome do terceiro depois da descrição |
+| `secao-pessoa.tsx` | **sim** | Um grupo da grade: cabeçalho com a seta (`aria-expanded`), a cor do membro, o subtotal e o botão *Desmarcar (N)*, com o clique de minimizar no contêiner; as linhas, que somem quando minimizada, com o nome do terceiro depois da descrição |
 | `painel-lancamento.tsx` | **sim** | Criar **e** editar no mesmo painel, com o campo **Fatura**, o aviso da data, *Começa na parcela*, o alcance e a frase da trava |
 | `controle-alcance.tsx` | **sim** | O controle segmentado *só esta / esta e as seguintes / todas*, com a razão escrita quando um alcance está desabilitado; serve ao painel e à exclusão |
 | `alcance-da-linha.ts` | não | Quais alcances uma linha admite e por quê, a partir das travadas da janela; puro, sem estado |
-| `conferidos.ts` | não | A marca de conferido da grade: chave por lançamento e número da parcela, serialização pura com teste ao lado, e o hook `useConferidos`, que lê e grava o `localStorage` por `useSyncExternalStore` |
+| `conferidos.ts` | não | A marca de conferido da grade: chave por lançamento e número da parcela, serialização pura com teste ao lado e `desmarcarConferidos`, que limpa de uma vez as chaves de uma seção, e o hook `useConferidos`, que lê e grava o `localStorage` por `useSyncExternalStore` |
 | `secoes-minimizadas.ts` | não | As seções minimizadas da grade: nome do cookie, chave `CONJUNTO`, achar o valor no `document.cookie`, ler, alternar e serializar com ponto como separador; puro, sem `'use client'` porque o servidor e o cliente leem o mesmo nome, com teste ao lado |
 | `descricao-da-linha.ts` | não | O texto da descrição na grade: `descricao - Nome` para reembolso com terceiro, o nome lido do cadastro; só exibição, puro, com teste ao lado |
 | `dialogo-exclusao.tsx` | **sim** | A confirmação de exclusão, desenhada — não o `window.confirm` do navegador — com o alcance e o texto do que sai |
@@ -276,7 +276,7 @@ lançar, e o Next entrega ao cliente só um digest: a tela diria "erro" sem dize
 
 | Componente | Cliente? | Papel |
 |---|---|---|
-| `lista-recorrentes.tsx` | **sim** | Criar, editar e desativar recorrente. É a página `/recorrentes` inteira, sem título próprio |
+| `lista-recorrentes.tsx` | **sim** | Criar, editar e desativar recorrente, em seções por pessoa e Conjunto com o total das ativas. É a página `/recorrentes` inteira, sem título próprio |
 
 Morou em `configuracoes/` até ganhar destino na barra, logo depois de Despesas.
 
@@ -289,6 +289,7 @@ o `select.tsx` é o que carrega a armadilha 11.
 | Componente | Cliente? | Papel |
 |---|---|---|
 | `campo-valor.tsx` | **sim** | **Nosso, não do shadcn.** O campo de dinheiro com a vírgula de app de banco, usado pelo painel, pela recorrente e pela conferência da fatura. Controlado, porque reescreve o texto a cada tecla; a regra mora em `src/domain/money.ts` (`normalizarDigitacao`, `lerColagem`) e o componente só a liga ao campo |
+| `faixa-cor.tsx` | não | **Nosso, não do shadcn.** A faixa de cor do cabeçalho de seção: uma cor pinta a faixa inteira, duas a bipartem (o Conjunto). Serve ao Despesas e às Recorrentes; a cor vem do dado, por `style` |
 
 **Componente não calcula.** Se você sentir vontade de somar algo aqui, a conta pertence ao
 domínio — foi assim que `agrupamento.ts` nasceu.

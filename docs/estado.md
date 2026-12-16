@@ -1,9 +1,19 @@
 # Estado do projeto
 
-Atualizado em 2026-12-13. Este arquivo responde "onde paramos" para quem chega agora —
+Atualizado em 2026-12-16. Este arquivo responde "onde paramos" para quem chega agora —
 inclusive uma sessão nova de agente, que não tem memória da conversa anterior.
 
 ## Onde estamos
+
+**Em 2026-12-16 o bloco A da segunda lista de melhorias — recorrentes por pessoa e desmarcar por
+seção — ficou pronto na branch `recorrentes-e-desmarcar`, sem merge e sem migration.** A tela de
+Recorrentes ganhou as seções do Despesas, com a contagem e o total das ativas no cabeçalho, e cada
+seção do Despesas ganhou o botão *Desmarcar (N)*. O desenho está em
+[`specs/2026-12-16-recorrentes-por-pessoa-e-desmarcar-design.md`](specs/2026-12-16-recorrentes-por-pessoa-e-desmarcar-design.md),
+e a conferência na tela, que é do usuário, no Passo 18 de [`verificacao-visual.md`](verificacao-visual.md).
+Os próximos são o bloco B (mensagem de cobrança por terceiro no Resumo, com o modelo da mensagem a
+decidir com o usuário) e o bloco C (pago em lançamento de conta Externa, que hoje não existe);
+depois, o export do Despesas em PDF e Excel. A ordem está na seção 1 da spec.
 
 **Em 2026-12-13 o bloco 3 (compra dividida) entrou na `main` e foi publicado, e em 2026-12-15 o
 usuário o conferiu na tela, no Passo 17 de [`verificacao-visual.md`](verificacao-visual.md).**
@@ -169,16 +179,16 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 320 passando e 126 pulados.** Saída literal:
+**`npm test` hoje: 324 passando e 126 pulados.** Saída literal:
 
 ```
  Test Files  23 passed | 7 skipped (30)
-      Tests  320 passed | 126 skipped (446)
+      Tests  324 passed | 126 skipped (450)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-15**: `446 passed
-(446)`, os 320 de cima mais os 126 de banco. Ela rodou depois de a branch de teste nova do Neon ser
-esvaziada pelo procedimento da armadilha 19 de [`arquitetura.md`](arquitetura.md).
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-16**: `450 passed
+(450)`, os 324 de cima mais os 126 de banco. A branch de teste do Neon estava vazia, como
+a armadilha 19 de [`arquitetura.md`](arquitetura.md) exige.
 
 Os 126 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (14),

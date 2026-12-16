@@ -377,3 +377,27 @@ aplicada. Use só os lançamentos e os terceiros de teste deste passo, nunca uma
       partes: os meses anteriores continuam com as partes antigas e os seguintes mostram as novas.
 - [ ] Exclua os lançamentos de teste, **todas as parcelas**, e arquive *Teste Fulana* e
       *Teste Beltrana* em Configurações.
+
+## Passo 18 — Recorrentes por pessoa e desmarcar por seção
+
+Feito **em produção (Vercel), logo depois do push**. Nada aqui grava no banco: as Recorrentes só
+são olhadas, e as marcas de conferido ficam no navegador.
+
+- [ ] Em **Recorrentes**, a lista aparece em três seções — Nardy, Nick e Conjunto —, cada uma com
+      a faixa de cor, o nome, *N ativas* e um valor. Some de cabeça as ativas de uma seção: bate
+      com o valor do cabeçalho.
+- [ ] Uma recorrente desativada aparece no fim da seção do dono, apagada, e não entra no número
+      nem no valor do cabeçalho.
+- [ ] Clique em **Editar** numa recorrente: o formulário abre no lugar dela, dentro da seção.
+      Clique em **Cancelar** sem salvar.
+- [ ] No **Despesas**, com **Todos**, marque três linhas do Nick: duas do C6 e uma da Externa. O
+      cabeçalho do Nick mostra **Desmarcar (3)**, e o subtotal não sai do lugar.
+- [ ] Clique no chip **C6**: o cabeçalho mostra **Desmarcar (2)**. Clique nele: as duas linhas
+      do C6 ficam desmarcadas e o botão some. A seção **não** minimizou.
+- [ ] Volte para **Todos**: a linha da Externa continua marcada, e o botão mostra
+      **Desmarcar (1)**.
+- [ ] Minimize a seção do Nick e clique em **Desmarcar (1)**: a seção continua minimizada.
+      Abra-a: nenhuma linha marcada.
+- [ ] Pelo teclado: Tab até o nome de uma seção e Enter minimiza e abre. Marque uma linha, Tab
+      até o **Desmarcar** e Enter desmarca, sem minimizar.
+- [ ] Clicar no subtotal de uma seção continua minimizando e abrindo.

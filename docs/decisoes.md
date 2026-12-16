@@ -850,9 +850,16 @@ coluna, uma action e o lock otimista do invariante 7, tudo para algo que não mu
 nenhum: subtotal, Resumo e conferência da fatura ignoram a marca. Se um dia os dois precisarem
 ver as mesmas marcas em máquinas diferentes, é essa a forma, e ela cabe sem mexer no resto.
 
-**Não acrescente "limpar tudo".** Também foi descartado pelo usuário: desmarcar é clicar de
-novo. A marca é do lançamento e do número da parcela, e não do id da parcela, porque editar no
-lugar regera as parcelas com ids novos.
+**Desmarcar é por seção, e sem confirmação.** Em 2026-12-06 o "limpar tudo" foi descartado pelo
+usuário: desmarcar era clicar de novo. **Em 2026-12-16 o próprio usuário pediu** um botão por
+seção que limpa as marcas de uma vez, "para facilitar": com dezenas de linhas marcadas num mês,
+desmarcar uma a uma é atrito. O botão desmarca só as linhas que a seção mostra, então respeita
+o filtro de conta. **Sem confirmação e sem desfazer**, também por escolha dele: as alternativas
+eram uma caixa de confirmação ou um aviso com *Desfazer*. Não acrescente nenhuma das duas sem o
+usuário pedir.
+
+A marca é do lançamento e do número da parcela, e não do id da parcela, porque editar no lugar
+regera as parcelas com ids novos.
 
 ## O campo de valor lê os dígitos, e a colagem passa pelo leitor
 
@@ -908,6 +915,18 @@ descartado.
 
 **Alternativa descartada:** `localStorage`, como a marca de conferido. Lá o custo é uma caixinha
 que tica meio segundo depois; aqui seria um salto de layout.
+
+## As recorrentes são separadas por pessoa, e as seções não minimizam
+
+**Onde:** `src/components/recorrentes/lista-recorrentes.tsx`.
+
+**Decisão do usuário, 2026-12-16.** A tela de Recorrentes ganhou as seções do Despesas — por
+pessoa e Conjunto, na mesma ordem —, com o total por mês das **ativas** no cabeçalho. O número
+conta inclusive a recorrente que só começa num mês adiante: responde "quanto de fixo é meu", e
+não "quanto cai neste mês", que é a pergunta da faixa do Despesas.
+
+**Alternativa descartada:** a seta para minimizar, como no Despesas. A lista é curta, e guardar
+mais um cookie por uma seção de quatro linhas é peça sem uso.
 
 ## O total de cada terceiro é do mês, no Resumo
 
