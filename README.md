@@ -61,7 +61,7 @@ que ela custou.
 | [docs/regras-de-negocio.md](docs/regras-de-negocio.md) | Comportamento detalhado e casos de borda |
 | [docs/verificacao-visual.md](docs/verificacao-visual.md) | O roteiro da conferência tela a tela |
 | [docs/api/](docs/api/README.md) | O contrato e o porquê de cada export, um arquivo por camada |
-| [docs/specs/](docs/specs/) | Os designs: o sistema, a camada visual, a busca, a trava por parcela, as melhorias da tela e o total por pessoa, as seções minimizáveis e o terceiro na linha, os terceiros como cadastro, a limpeza de comentários com o `docs/api/`, a compra dividida, as recorrentes por pessoa com o desmarcar por seção, e a mensagem de cobrança |
+| [docs/specs/](docs/specs/) | Os designs: o sistema, a camada visual, a busca, a trava por parcela, as melhorias da tela e o total por pessoa, as seções minimizáveis e o terceiro na linha, os terceiros como cadastro, a limpeza de comentários com o `docs/api/`, a compra dividida, as recorrentes por pessoa com o desmarcar por seção, a mensagem de cobrança, e o pago na conta Externa |
 | [CLAUDE.md](CLAUDE.md) | Orientação para sessões de IA que trabalhem no código |
 
 ## Rodando
@@ -84,7 +84,7 @@ npm run dev
 npm run test:banco
 ```
 
-Roda os 458, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
+Roda os 471, incluindo os que tocam banco. Exige `DATABASE_URL_TESTE` apontando para uma base
 criada só para isso — **a suíte apaga todo lançamento que encontra**. O runner se recusa a
 rodar se essa variável faltar ou se apontar para o mesmo endpoint da `DATABASE_URL`.
 

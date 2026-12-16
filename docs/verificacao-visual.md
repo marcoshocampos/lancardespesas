@@ -421,3 +421,24 @@ tenha reembolso de terceiro. Nada aqui grava no banco: só se olha e se copia.
 - [ ] O total da mensagem é igual ao *em aberto* do cabeçalho do terceiro. Se o terceiro tiver
       algum item já marcado como *Recebido*, esse item não está na mensagem.
 - [ ] Num terceiro com tudo recebido, se houver, o botão não aparece.
+
+## Passo 20 — Pago em conta Externa e o menu ⋯
+
+Feito **em produção (Vercel), logo depois do push**, que só acontece depois da migration aplicada
+em produção. Os itens que marcam pago **gravam no banco**: desmarque no fim o que marcou só para
+testar.
+
+- [ ] No **Despesas**, passe o mouse numa linha qualquer: no lugar do lápis e da lixeira aparece
+      um **⋯**. Clicar abre o menu com *Editar* e *Excluir*, este em vermelho e separado.
+- [ ] *Editar* abre o painel de sempre; ao fechar, o foco volta ao ⋯ da mesma linha (Tab ou
+      Enter mostram onde ele está). *Excluir* abre o diálogo de sempre; *Cancelar* não exclui.
+- [ ] Com o filtro **Externa**, cada linha mostra o selo *a pagar* (contorno cinza) ou *pago*
+      (verde). Nos meses anteriores a dezembro de 2026, todas as linhas Externas estão *pago*.
+- [ ] Com o filtro **C6**, nenhuma linha tem selo, e o menu não tem o item de pago.
+- [ ] Numa linha Externa *a pagar*, o menu tem *Marcar como pago*. Clicar muda o selo na hora para
+      *pago*. Recarregue a página: continua *pago*. Abra o mesmo mês no navegador do outro: também.
+- [ ] Na mesma linha, *Marcar como a pagar* volta o selo.
+- [ ] Num parcelado Externo, marcar a parcela deste mês não marca a do mês seguinte.
+- [ ] Edite a descrição de uma linha *pago*: depois de salvar, continua *pago*.
+- [ ] A marca de conferido (a caixinha) continua funcionando à parte, e não muda o selo.
+- [ ] Nenhum total, subtotal ou número do Resumo muda ao marcar ou desmarcar.

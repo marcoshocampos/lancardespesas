@@ -666,6 +666,8 @@ o extrato. É **só visual**:
 - A linha marcada fica apagada, com a descrição e o valor riscados. As ações dela continuam
   funcionando.
 - **Não muda número nenhum.** Subtotal da seção, Resumo e conferência da fatura ignoram a marca.
+- **Não é o pago.** A marca de pago da conta Externa (seção 17) fica no banco e vale para os dois;
+  o conferido é de quem está conferindo, e as duas marcas são independentes.
 - **Fica guardada no navegador**, e não no banco: sobrevive a recarregar a página e a salvar
   outro lançamento no meio da conferência, mas cada navegador tem as suas marcas.
 - **A marca é do lançamento e do número da parcela**, e não do id da parcela, porque editar a
@@ -751,3 +753,27 @@ daquele pedaço acompanham na mesma proporção. **O recebido acompanha o tercei
 quem continua na compra guarda o seu; quem sai, perde. Dividir um reembolso leva o recebido para
 a parte do terceiro, e desfazer a divisão o traz de volta. Mudar as partes num mês travado é
 recusado. Excluir e restaurar levam a compra inteira.
+
+---
+
+## 17. Pago em conta Externa
+
+Cada parcela de lançamento de conta **Externa** pode ser marcada como **paga**. A marca fica no
+banco, e a Nardy e o Nick veem a mesma — ao contrário do conferido (seção 14), que fica no
+navegador de quem clicou.
+
+- **É da parcela de cada mês**, como o recebido: num boleto parcelado, pagar outubro não marca
+  novembro. Numa compra dividida, a marca é da parcela, e todas as partes dela mostram a mesma.
+- **Só existe em conta Externa.** No cartão quem se paga é a fatura, e não cada compra: a linha
+  de cartão não tem selo nem a troca.
+- **Todo lançamento nasce *a pagar*** — pelo formulário, pelas Recorrentes, parcelado ou não.
+- **O selo ao lado da descrição só mostra o estado**: *pago* em verde, *a pagar* só com
+  contorno. A troca é pelo menu ⋯ da linha, *Marcar como pago* ou *Marcar como a pagar*.
+- **Não muda número nenhum.** A despesa conta igual nos dois estados, e não há total do que falta
+  pagar.
+- **Editar o lançamento preserva o pago de cada parcela**, pelo número dela. Trocar a conta para
+  cartão apaga a marca; de cartão para Externa, a parcela nasce *a pagar*. Excluir e restaurar
+  mantêm a marca.
+- Marcar passa pelo **lock otimista**, como toda gravação de lançamento.
+- **O passado nasceu pago:** a migration que criou a marca deu como pagas as parcelas Externas de
+  competência anterior a dezembro de 2026.

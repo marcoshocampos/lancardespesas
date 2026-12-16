@@ -1,13 +1,22 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { ChevronDown, Pencil } from 'lucide-react';
+import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { ChevronDown, CircleCheck, CircleDashed, Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { FaixaCor } from '@/components/ui/faixa-cor';
 import type { Grupo } from '@/domain/agrupamento';
 import { formatarBRL } from '@/domain/money';
 import type { FaturaTravada } from '@/domain/trava';
+import { acaoMarcarPago } from '@/server/actions/lancamento';
 import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { chaveDoConferido } from './conferidos';
 import { DialogoExclusao } from './dialogo-exclusao';
@@ -39,24 +48,82 @@ type AcoesLinhaProps = {
   linha: LinhaGrade;
   competencia: string;
   travadas: readonly FaturaTravada[];
+  pago: boolean | null;
+  marcando: boolean;
   onEditar: () => void;
+  onAlternarPago: () => void;
 };
 
-function AcoesLinha({ linha, competencia, travadas, onEditar }: AcoesLinhaProps) {
+function AcoesLinha({ linha, competencia, travadas, pago, marcando, onEditar, onAlternarPago }: AcoesLinhaProps) {
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  // A key nova a cada abertura remonta o dialogo: o alcance recomeca com as travadas de agora.
+  const [aberturas, setAberturas] = useState(0);
+  // Editar e Excluir levam o foco ao painel e ao dialogo: sem isto, o menu o puxa de volta ao gatilho.
+  const levaFoco = useRef(false);
+  const idGatilho = idBotaoEditar(linha.chaveDaLinha);
+
   return (
-    // opacity-0, e nao hidden: hidden tiraria os botoes do foco; o focus-within os revela no Tab.
-    <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        id={idBotaoEditar(linha.chaveDaLinha)}
-        onClick={onEditar}
-      >
-        <Pencil aria-hidden="true" />
-        <span className="sr-only">Editar</span>
-      </Button>
-      <DialogoExclusao linha={linha} competencia={competencia} travadas={travadas} />
+    // opacity-0, e nao hidden: hidden tiraria o botao do foco; o focus-within o revela no Tab.
+    <div
+      className={`flex items-center justify-end transition-opacity group-hover:opacity-100 focus-within:opacity-100 ${menuAberto ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {/* modal={false}: o menu modal deixa o body sem clique quando o dialogo abre por cima dele. */}
+      <DropdownMenu modal={false} open={menuAberto} onOpenChange={setMenuAberto}>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" id={idGatilho}>
+            <Ellipsis aria-hidden="true" />
+            <span className="sr-only">Ações de {descricaoDaLinha(linha)}</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          aria-labelledby={idGatilho}
+          onCloseAutoFocus={(evento) => {
+            if (!levaFoco.current) return;
+            levaFoco.current = false;
+            evento.preventDefault();
+          }}
+        >
+          <DropdownMenuItem
+            disabled={marcando}
+            onSelect={() => {
+              levaFoco.current = true;
+              onEditar();
+            }}
+          >
+            <Pencil aria-hidden="true" />
+            Editar
+          </DropdownMenuItem>
+          {pago !== null && (
+            <DropdownMenuItem disabled={marcando} onSelect={onAlternarPago}>
+              {pago ? <CircleDashed aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+              {pago ? 'Marcar como a pagar' : 'Marcar como pago'}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              levaFoco.current = true;
+              setAberturas((n) => n + 1);
+              setExcluindo(true);
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            Excluir
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DialogoExclusao
+        key={aberturas}
+        linha={linha}
+        competencia={competencia}
+        travadas={travadas}
+        aberto={excluindo}
+        onMudarAberto={setExcluindo}
+        idDoFocoAoFechar={idGatilho}
+      />
     </div>
   );
 }
@@ -90,6 +157,34 @@ function LinhaDaSecao({
 }: LinhaProps) {
   const ref = useRef<HTMLTableRowElement>(null);
   const descricao = descricaoDaLinha(linha);
+  // Otimista ate a pagina voltar revalidada; na recusa, volta sozinho ao valor gravado.
+  const [pago, marcarOtimista] = useOptimistic(linha.pago);
+  const [marcando, iniciar] = useTransition();
+
+  function alternarPago() {
+    if (pago === null) return;
+    const proximo = !pago;
+    iniciar(async () => {
+      marcarOtimista(proximo);
+      try {
+        const resultado = await acaoMarcarPago({
+          id: linha.lancamentoId,
+          versao: linha.versao,
+          numero: linha.numero,
+          pago: proximo,
+        });
+        if (!resultado.ok) {
+          toast.error(
+            resultado.motivo === 'CONFLITO'
+              ? 'Alguém mexeu neste lançamento. Recarregue a página.'
+              : 'Não foi possível marcar.',
+          );
+        }
+      } catch {
+        toast.error('Não foi possível marcar.');
+      }
+    });
+  }
 
   useEffect(() => {
     if (destacada) ref.current?.scrollIntoView({ block: 'center' });
@@ -118,6 +213,16 @@ function LinhaDaSecao({
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className={conferida ? 'text-tinta-apagada line-through' : 'text-tinta'}>{descricao}</span>
+          {pago === true && (
+            <Badge variant="secondary" className="bg-positivo-fundo text-positivo">
+              pago
+            </Badge>
+          )}
+          {pago === false && (
+            <Badge variant="outline" className="font-normal text-tinta-fraca">
+              a pagar
+            </Badge>
+          )}
           {linha.ehReembolso && (
             <Badge variant="secondary" className="bg-atencao-fundo text-atencao">
               a receber
@@ -147,7 +252,15 @@ function LinhaDaSecao({
         {formatarBRL(linha.valorCentavos)}
       </td>
       <td className="px-3 py-2 text-right align-top">
-        <AcoesLinha linha={linha} competencia={competencia} travadas={travadas} onEditar={() => onEditar(linha)} />
+        <AcoesLinha
+          linha={linha}
+          competencia={competencia}
+          travadas={travadas}
+          pago={pago}
+          marcando={marcando}
+          onEditar={() => onEditar(linha)}
+          onAlternarPago={alternarPago}
+        />
       </td>
     </tr>
   );

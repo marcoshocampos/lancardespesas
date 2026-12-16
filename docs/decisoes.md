@@ -1118,3 +1118,27 @@ tinha nome: a chamada final de `ligar_terceiros()` não tinha o que ligar. Até 
   schema, e com isso a grade, `lerOriginal` e a lixeira falham, e não só a gravação de reembolso. É
   a mesma família da proibição de voltar
   para antes da trava por parcela (ver a armadilha 25 de [`arquitetura.md`](arquitetura.md)).
+
+## O pago é da parcela, e só em conta Externa
+
+**Onde:** `Parcela.pago`, `marcarPago` em `src/server/repositorios/lancamento.ts`, e o menu ⋯ de
+`src/components/despesas/secao-pessoa.tsx`.
+
+**Decisão do usuário, 2026-12-16.** O pedido era marcar lançamento externo como pago, "útil só
+para a conta Externa". O desenho foi decidido com o usuário, item por item:
+
+- **A marca é da parcela de cada mês**, como o recebido, e não do lançamento: marcar o lançamento
+  marcaria todos os meses de um parcelado de uma vez.
+- **Tudo nasce *a pagar*.** As alternativas eram nascer pago pelo formulário, ou uma caixinha *Já
+  pago* nele; o usuário preferiu a regra única.
+- **O passado nasceu pago**, pela própria migration: sem isso, todos os meses antigos apareceriam
+  como pendência.
+- **Sem total do que falta pagar.** Dá para acrescentar depois, se fizer falta.
+- **A troca é por um menu ⋯, que substituiu o lápis e a lixeira em todas as linhas.** A primeira
+  proposta citava um menu que não existia; corrigido isso, o usuário escolheu criar o menu de
+  verdade, e não um terceiro ícone solto, nem a troca no painel de edição. O selo na linha só
+  mostra o estado, para ninguém marcar sem querer.
+
+**Alternativa descartada:** o conferido virar o pago. O conferido é do navegador de quem está
+conferindo o extrato, e o pago é do casal; misturar os dois apagaria a conferência de um na tela
+do outro.

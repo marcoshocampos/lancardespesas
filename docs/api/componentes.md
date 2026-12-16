@@ -88,9 +88,9 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   conta ficam. Funciona com a seção minimizada, interrompe a propagação do clique (senão também
   minimizaria) e não pede confirmação, por decisão do usuário. Depois de desmarcar, o foco vai
   para o botão de minimizar da seção: o Desmarcar some, e sem isso o foco cairia no `body`.
-- **Editar e excluir só aparecem sob o cursor**, por `opacity-0` e não por `hidden`: `hidden`
-  tiraria os botões do fluxo de foco. O `focus-within` no próprio wrapper cobre o Tab chegando
-  a qualquer um dos dois, sem depender do mouse. A mensagem de erro da exclusão mora dentro do
+- **O ⋯ só aparece sob o cursor**, por `opacity-0` e não por `hidden`: `hidden` tiraria o botão
+  do fluxo de foco. O `focus-within` no próprio wrapper cobre o Tab chegando a ele, sem depender
+  do mouse, e o menu aberto o mantém visível. A mensagem de erro da exclusão mora dentro do
   `DialogoExclusao`, então não depende do foco ou do mouse continuarem na linha.
 - **Descrição.** A linha mostra `descricaoDaLinha` ([abaixo](#despesasdescricao-da-linhats)),
   e a data repetida da linha anterior, na mesma seção, esmaece. Vazio na coluna *Parc.* quando
@@ -102,10 +102,29 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   porque borda e sombra em linha de tabela não desenham igual em todo navegador.
 - **Conferida.** Marca visual guardada no navegador: apaga a linha e risca a descrição e o
   valor. A chave é `chaveDoConferido(lancamentoId, numero)`.
-- O botão de editar leva o id de `idBotaoEditar(chaveDaLinha)`, e o painel o usa como alvo do
-  foco ao fechar.
 - Linha de parte mostra a marca *parte de R$ X*, com a parcela inteira, e abre a compra inteira
   no painel.
+
+**O menu ⋯ de cada linha** (`AcoesLinha`) junta *Editar* e *Excluir*, que eram dois ícones
+soltos, e é onde se troca o pago (abaixo). Aparece como eles: ao passar o mouse ou ao chegar pelo
+teclado, e fica visível enquanto aberto. O gatilho tem o id `idBotaoEditar(chaveDaLinha)`, para o
+painel devolver o foco a ele ao fechar. É `modal={false}`: o menu modal deixa o `body` sem clique
+quando o diálogo de exclusão abre por cima. *Editar* e *Excluir* impedem o menu de devolver o foco
+ao gatilho ao fechar, porque o painel e o diálogo o levam. O conteúdo do menu leva
+`aria-labelledby` com o mesmo id do gatilho, porque o id próprio dele tira o que o radix poria.
+
+**O pago**, só nas linhas de conta Externa (`linha.pago` não nulo). O selo ao lado da descrição
+só mostra o estado: *pago* em verde, *a pagar* só com contorno, porque âmbar é o *a receber* e
+uma linha Externa de reembolso mostra os dois. A troca é o item *Marcar como pago* ou *Marcar
+como a pagar* do menu, que chama `acaoMarcarPago` ([`actions/lancamento.ts`](servidor.md#actionslancamentots)).
+
+- **Otimista, com `useOptimistic`:** o selo muda na hora e, se o servidor recusar, volta sozinho
+  ao valor gravado, com o aviso por `toast`. Não é `useState` porque, numa compra dividida, as
+  outras partes da mesma parcela só mostram a marca nova lendo `linha.pago` quando a página volta
+  revalidada.
+- **O item fica desabilitado enquanto a marca grava.** As partes de uma compra dividem a versão:
+  trocar a marca numa parte enquanto outra grava dá `CONFLITO`, e o aviso pede para recarregar.
+  *Editar* também fica desabilitado, porque o painel guarda a versão ao abrir.
 
 ## despesas/painel-lancamento.tsx
 
@@ -154,7 +173,7 @@ para Esc e clique fora, tratados no `SheetContent`.
 **O foco volta a quem abriu.** `focoAoFecharRef` guarda o alvo do foco ao **abrir**, e não ao
 fechar: `onFechar` zera `estado` antes de a animação de fechar terminar, então ler `estado` em
 `onCloseAutoFocus` só acharia o modo criar, já de volta a `null`, e nunca a linha editada. O
-alvo é o botão do topo (criar), o `focoAoFechar` do estado (criar pelo flutuante) ou o lápis da
+alvo é o botão do topo (criar), o `focoAoFechar` do estado (criar pelo flutuante) ou o ⋯ da
 linha (editar). Se essa linha não existir mais no DOM (saiu da grade depois de salvar),
 `getElementById` devolve `null` e o foco cai no botão fixo do topo: nunca fica sem foco.
 
@@ -171,7 +190,7 @@ vista.
 
 ### `idBotaoEditar(chaveDaLinha): string`
 
-Id previsível do botão de editar de cada linha da grade: uma parcela de compra dividida tem várias. `secao-pessoa.tsx` marca o
+Id previsível do botão ⋯ (o gatilho do menu de ações) de cada linha da grade: uma parcela de compra dividida tem várias. `secao-pessoa.tsx` marca o
 botão com ele, e o painel o usa para achar o alvo do foco quando fecha no modo editar. Pela
 `chaveDaLinha`, e não pelo `parcelaId`: as partes de uma compra dividida dividem a mesma parcela.
 
@@ -491,8 +510,9 @@ estado é do painel, que decide o que fazer quando sobra uma parte.
 ## despesas/dialogo-exclusao.tsx
 
 Componente de cliente. A confirmação de exclusão, desenhada, no lugar do balão cinza do sistema
-operacional. Recebe `linha`, `competencia` e `travadas`. O gatilho é o próprio botão de lixeira
-da linha, e o `AlertDialog` cuida de abrir sobre a grade, prender o foco e nunca fechar por
+operacional. Recebe `linha`, `competencia`, `travadas`, `aberto`, `onMudarAberto` e `idDoFocoAoFechar`. Não tem
+gatilho próprio: quem o abre é o item *Excluir* do menu ⋯ da linha, e ao fechar ele devolve o foco
+ao ⋯ pelo id. O `AlertDialog` cuida de abrir sobre a grade, prender o foco e nunca fechar por
 clique fora (isso vem de dentro do `AlertDialogContent` do radix, que sempre previne o
 fechamento por interação externa, então não precisa de reforço aqui).
 
@@ -504,8 +524,9 @@ fechamento por interação externa, então não precisa de reforço aqui).
   primeiro alcance livre, e `TODAS` para o lançamento de uma parcela só. Se o mês da própria
   linha está travado (`travaDaLinha`), nenhum alcance sai daqui e o botão de excluir fica
   desabilitado. Ver [excluir o lançamento](../regras-de-negocio.md#excluir-o-lançamento).
-- **Reabrir recalcula o alcance.** O diálogo fica montado com a linha, e as faturas travadas
-  podem ter mudado desde a última abertura.
+- **Reabrir recalcula o alcance.** As faturas travadas podem ter mudado desde a última abertura:
+  `AcoesLinha` troca a `key` do diálogo a cada abertura, e o alcance e o erro recomeçam com a
+  montagem. Fechar não remonta, para a animação de saída rodar.
 - **Fechar com gravação em voo é recusado**, pelo mesmo padrão do painel: Esc e o *Cancelar*
   pedem fechar por `onOpenChange` direto, sem passar pelos handlers de baixo, e só dá para
   barrá-los ali. Ignorar o pedido enquanto `pendente` evita perder a mensagem de recusa
@@ -515,8 +536,8 @@ fechamento por interação externa, então não precisa de reforço aqui).
   clicado (por baixo é um `Dialog.Close`), e o `preventDefault` cancela esse fechamento
   automático, para o diálogo só sumir quando nós decidirmos (sucesso) e continuar aberto
   mostrando o erro quando o servidor recusa.
-- **Cor.** `negativo` é reservado para mensagem de erro em todo o resto do sistema, e o botão de
-  confirmar exclusão é a única exceção: é o momento em que a ação destrutiva de fato acontece.
+- **Cor.** `negativo` é reservado para mensagem de erro e para a exclusão: o item *Excluir* do menu
+  ⋯ e o botão de confirmar aqui, o momento em que a ação destrutiva de fato acontece.
 
 Conversa com `acaoExcluirLancamento` ([`servidor.md`](servidor.md#actionslancamentots)),
 `ControleAlcance`, `alcance-da-linha.ts` e o `toast` de sucesso.

@@ -107,6 +107,11 @@ edição, porque as parcelas são recriadas. Apagar o lançamento apaga as parce
 parcela, e isso não muda valor nenhum
 ([regras de negócio](../regras-de-negocio.md#6-reembolso-de-terceiro)).
 
+`pago` só tem sentido em conta Externa: a parcela daquele mês já foi paga. Nasce `false`, inclusive
+pela recorrente, e não muda valor nenhum. Em cartão fica `false` e não é lido: quem se paga é a
+fatura. A migration que a criou marcou como pagas as parcelas Externas anteriores a `2026-12`
+([design](../specs/2026-12-16-pago-em-conta-externa-design.md)).
+
 ### `Rateio`
 
 A cota de cada membro num lançamento `CONJUNTO`: só o `percentual` é gravado (50/50 por padrão).
@@ -385,7 +390,7 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   rateio. `DIVIDIR` **parte** o lançamento: o original fica com as parcelas de antes (e a
   versão sobe), as de depois viram um lançamento separado, e o alcance vira um lançamento novo
   com a entrada nova e as parcelas regeradas. É isso que deixa editar dezembro com novembro
-  travado. As marcas de cada parcela (`cancelada` e `reembolsoRecebido`) são preservadas pelo
+  travado. As marcas de cada parcela (`cancelada`, `reembolsoRecebido` e `pago`) são preservadas pelo
   número, e `reembolsoRecebido` some ao desligar o reembolso, como some o terceiro (dividir um
   reembolso o leva para a parte, como descrito adiante). As partes são
   da compra e seguem os três alcances: *todas* troca as partes; *esta e as seguintes* dá ao
@@ -401,6 +406,9 @@ Edita um lançamento inteiro, ou só parte de um parcelado.
   (recalculada da própria linha), e o terceiro é o do original, nulo inclusive; assim a tela não
   forja outra mudança mandando campos a mais, e exigir o nome travaria o valor de um reembolso
   antigo.
+- **Regra, do pago:** só segue quando a conta **nova** é Externa. Trocar para cartão apaga o pago
+  das parcelas regeradas; de cartão para Externa, elas nascem *a pagar*. O pedaço que `separar`
+  leva sem editar mantém a marca, porque leva as próprias parcelas.
 - **Salvar sem mudar:** quando dividiria e a divisão não mudaria nada (os campos que
   `camposGravaveis` escreveria, a faixa e as linhas, número a número, em valor e mês, são os de
   hoje), devolve `{ ok: true }` sem escrever e sem gastar a versão, antes da barreira. Dividir
@@ -468,6 +476,27 @@ Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
 - **Lança:** `Lancamento <id> nao tem parcela <n>`. A tela só oferece parcela que existe, então é
   defeito, não conflito, e o `throw` desfaz o incremento da versão junto.
 
+### `marcarPago(id, versao, numero, pago): Promise<ResultadoPago>`
+
+`ResultadoPago` é `{ ok: true, versao }`, a recusa de conflito, ou `{ ok: false, motivo: 'NAO_E_EXTERNA' }`.
+
+Liga ou desliga a marca de pago numa parcela de lançamento de conta Externa.
+
+- **Regra:** por parcela, como o recebido: num boleto parcelado, pagar outubro não marca novembro.
+  Numa compra dividida a marca é da parcela, e vale para todas as partes dela. **Não altera valor
+  nenhum**, e não consulta trava: a trava é da fatura, e conta Externa não tem fatura.
+- **Retorno:** no sucesso, `versao` é a versão nova do lançamento (a recebida mais 1).
+- **Por quê:** o lock é o do lançamento, como em toda gravação dele, e lock e marca vão na mesma
+  transação. O tipo da conta é lido antes do lock sem risco: trocar a conta exige editar, editar
+  sobe a versão e o `updateMany` com a versão lida falha, e o tipo de uma conta não se edita.
+  Nenhuma parcela de cartão tem `pago` verdadeiro, porque `marcarPago` recusa cartão e a migration
+  só marcou Externa, e por isso a edição olha só a conta nova para levar o pago.
+  Ver [o pago é da parcela](../decisoes.md#o-pago-é-da-parcela-e-só-em-conta-externa).
+- **Recusa:** `NAO_E_EXTERNA`, para lançamento de cartão, sem mudar nada; `CONFLITO`, com `atual`,
+  para versão velha ou lançamento na lixeira.
+- **Lança:** `Lancamento <id> nao tem parcela <n>`, que é defeito da tela, e o `throw` desfaz o
+  incremento da versão junto.
+
 ### `restaurarLancamento(id, versao): Promise<ResultadoGravacao>`
 
 Tira um lançamento da lixeira, com as parcelas que ele já tinha.
@@ -494,7 +523,7 @@ Uma parcela na grade do mês, ou, numa compra dividida, **uma parte de uma parce
 mostra parcela, nunca lançamento** ([decisão](../decisoes.md#a-grade-mostra-parcela-nunca-lançamento)).
 
 - `chaveDaLinha` é única na grade: o `parcelaId` na compra sem divisão, `parcelaId:parteId` na
-  dividida, onde várias linhas têm a mesma parcela. É a chave do React, do botão de editar e do
+  dividida, onde várias linhas têm a mesma parcela. É a chave do React, do botão ⋯ da linha e do
   controle de alcance da exclusão.
 - `valorCentavos` é o valor **da linha**: a parcela, ou a **fatia** da parte na parcela.
   `parcelaValorCentavos` é a parcela inteira, igual a `valorCentavos` na compra sem divisão; a
@@ -514,6 +543,8 @@ mostra parcela, nunca lançamento** ([decisão](../decisoes.md#a-grade-mostra-pa
 - `terceiroNome` é o do cadastro; `null` em lançamento comum e em reembolso antigo, gravado
   antes de o terceiro ser obrigatório, sem nome.
 - `versao` é a do lançamento, para o lock otimista da edição.
+- `pago` é a marca de pago da parcela, só em conta Externa; `null` em conta de cartão, onde não
+  existe. Numa compra dividida, todas as partes da mesma parcela trazem a mesma.
 
 ### `ParteDaDivisao`, `DivisaoDaCompra`
 
@@ -1005,6 +1036,15 @@ Marca a parcela de um reembolso como devolvida (ou desfaz) por
   compra dividida. Só revalida, e só quando grava, `/resumo` (que mostra
   a lista) e `/despesas` (que mostra o selo de reembolso na linha).
 - **Devolve à tela:** `ok` (com a `versao` nova do lançamento), `CONFLITO` ou `NAO_E_REEMBOLSO`.
+
+### `acaoMarcarPago(dados): Promise<ResultadoPago>`
+
+Marca a parcela de um lançamento Externo como paga (ou desfaz) por
+[`marcarPago`](#marcarpagoid-versao-numero-pago-promiseresultadopago).
+
+- **Regra:** `dados` é `{ id, versao, numero, pago }`, com `numero` da parcela. Só revalida, e só
+  quando grava, `/despesas`, onde o selo aparece.
+- **Devolve à tela:** `ok` (com a `versao` nova), `CONFLITO` ou `NAO_E_EXTERNA`.
 
 ### `acaoRestaurarLancamento(id, versao): Promise<ResultadoGravacao>`
 

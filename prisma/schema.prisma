@@ -175,6 +175,8 @@ model Parcela {
   competencia       String
   cancelada         Boolean @default(false)
   reembolsoRecebido Boolean @default(false)
+  // So vale em conta EXTERNA: a leitura devolve null no cartao, nunca este false.
+  pago              Boolean @default(false)
 
   lancamentoId String
   lancamento   Lancamento @relation(fields: [lancamentoId], references: [id], onDelete: Cascade)
