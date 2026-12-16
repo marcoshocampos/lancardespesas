@@ -108,6 +108,7 @@ function GrupoAReceber({ grupo, sincronia }: { grupo: GrupoDoTerceiro<LinhaARece
               type="button"
               variant="outline"
               size="xs"
+              className="-my-0.5"
               onClick={() => copiarCobranca(cobranca, terceiroNome)}
               aria-label={`Copiar cobrança de ${terceiroNome}`}
             >

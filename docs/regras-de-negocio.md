@@ -461,6 +461,9 @@ Obrigado!
   inteira da compra.
 - **Um total só**, mesmo quando a Nardy pagou uns itens e o Nick outros: o casal acerta entre si.
 - O grupo *Sem terceiro* não tem botão. Copiar não grava nada e não marca nada como cobrado.
+- **Estorno marcado como reembolso** entra na mensagem com o valor negativo e abate do total. Se o
+  total em aberto do terceiro der zero ou negativo, o botão continua lá e a mensagem mostra esse
+  total: decidido assim, por ser raro, e o número é o mesmo do cabeçalho do grupo.
 
 Marcar passa pelo **lock otimista** como qualquer gravação de lançamento: são duas pessoas no
 mesmo mês. Marcar um lançamento que **não é** reembolso é recusado — criaria reembolso pela

@@ -55,6 +55,10 @@ Obrigado!
   formatação pelo WhatsApp; é raro, e não se escapa nada.
 - **O total aparece sempre**, mesmo com um item só.
 - **Sem item em aberto, não há mensagem.**
+- **Estorno marcado como reembolso** entra como os outros itens, com o valor negativo
+  (`— -R$ 150,00`), e abate do total. Se o total em aberto der zero ou negativo, o botão aparece
+  mesmo assim e a mensagem mostra esse total. Decisão do usuário, 2026-12-16, depois da revisão:
+  fica assim, porque o caso é raro e o número é o mesmo do cabeçalho do grupo.
 
 ## 3. O botão
 
@@ -93,8 +97,10 @@ Obrigado!
   - parcelado e parte juntos: `(parcela 2/3, sua parte de R$ 300,00)`;
   - um item só: o total aparece mesmo assim;
   - a data sai como `DD/MM` da `dataCompra`.
-- **O banco** não ganha teste: a leitura só acrescenta um campo ao `select`, e
-  `repositorios/resumo.test.ts` continua cobrindo a consulta.
+- **O banco** ganha uma asserção, e não um teste: a leitura só acrescenta um campo ao `select`, e
+  o teste *o reembolso sem divisao continua no A receber sem parte*, em
+  `repositorios/partes.test.ts`, passa a conferir a `dataCompra`. A consulta já é coberta ali e em
+  `repositorios/lancamento.test.ts`.
 - **Na tela, pelo usuário:** o Passo 19 novo em [`verificacao-visual.md`](../verificacao-visual.md),
   colando a mensagem numa conversa do WhatsApp consigo mesmo para ver o negrito.
 

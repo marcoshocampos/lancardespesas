@@ -232,7 +232,7 @@ coisa ali.
 | `cartoes-resumo.tsx` | não | Os cartões do topo: total por membro e fatura por cartão |
 | `matriz-resumo.tsx` | não | A matriz de pessoas por contas, em bandas |
 | `conferencia-fatura.tsx` | **sim** | O valor do extrato e a diferença |
-| `secao-a-receber.tsx` | **sim** | Os reembolsos do mês agrupados por terceiro (`agruparPorTerceiro`), cada grupo com o em aberto, e o interruptor de recebido em cada item, e o botão *Copiar cobrança* no cabeçalho de cada terceiro com algo em aberto |
+| `secao-a-receber.tsx` | **sim** | Os reembolsos do mês agrupados por terceiro (`agruparPorTerceiro`), cada grupo com o em aberto e, quando há algo em aberto, o botão *Copiar cobrança* no cabeçalho; e o interruptor de recebido em cada item |
 | `trava-fatura.tsx` | **sim** | Fechar e reabrir o mês, com confirmação nos dois |
 | `selo-conferencia.tsx` | não | Texto e cor para cada situação que `conferir` devolve |
 
