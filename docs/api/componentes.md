@@ -107,6 +107,13 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
 - Linha de parte mostra a marca *parte de R$ X*, com a parcela inteira, e abre a compra inteira
   no painel.
 
+**O menu ⋯ de cada linha** (`AcoesLinha`) junta *Editar* e *Excluir*, que eram dois ícones
+soltos, e é onde se troca o pago (abaixo). Aparece como eles: ao passar o mouse ou ao chegar pelo
+teclado, e fica visível enquanto aberto. O gatilho tem o id `idBotaoEditar(chaveDaLinha)`, para o
+painel devolver o foco a ele ao fechar. É `modal={false}`: o menu modal deixa o `body` sem clique
+quando o diálogo de exclusão abre por cima. *Editar* e *Excluir* impedem o menu de devolver o foco
+ao gatilho ao fechar, porque o painel e o diálogo o levam.
+
 ## despesas/painel-lancamento.tsx
 
 Componente de cliente. O painel lateral que cria **e** edita lançamento, abrindo pela direita
@@ -491,8 +498,9 @@ estado é do painel, que decide o que fazer quando sobra uma parte.
 ## despesas/dialogo-exclusao.tsx
 
 Componente de cliente. A confirmação de exclusão, desenhada, no lugar do balão cinza do sistema
-operacional. Recebe `linha`, `competencia` e `travadas`. O gatilho é o próprio botão de lixeira
-da linha, e o `AlertDialog` cuida de abrir sobre a grade, prender o foco e nunca fechar por
+operacional. Recebe `linha`, `competencia`, `travadas`, `aberto`, `onMudarAberto` e `idDoFocoAoFechar`. Não tem
+gatilho próprio: quem o abre é o item *Excluir* do menu ⋯ da linha, e ao fechar ele devolve o foco
+ao ⋯ pelo id. O `AlertDialog` cuida de abrir sobre a grade, prender o foco e nunca fechar por
 clique fora (isso vem de dentro do `AlertDialogContent` do radix, que sempre previne o
 fechamento por interação externa, então não precisa de reforço aqui).
 
@@ -504,8 +512,9 @@ fechamento por interação externa, então não precisa de reforço aqui).
   primeiro alcance livre, e `TODAS` para o lançamento de uma parcela só. Se o mês da própria
   linha está travado (`travaDaLinha`), nenhum alcance sai daqui e o botão de excluir fica
   desabilitado. Ver [excluir o lançamento](../regras-de-negocio.md#excluir-o-lançamento).
-- **Reabrir recalcula o alcance.** O diálogo fica montado com a linha, e as faturas travadas
-  podem ter mudado desde a última abertura.
+- **Reabrir recalcula o alcance.** As faturas travadas podem ter mudado desde a última abertura:
+  `AcoesLinha` troca a `key` do diálogo a cada abertura, e o alcance e o erro recomeçam com a
+  montagem. Fechar não remonta, para a animação de saída rodar.
 - **Fechar com gravação em voo é recusado**, pelo mesmo padrão do painel: Esc e o *Cancelar*
   pedem fechar por `onOpenChange` direto, sem passar pelos handlers de baixo, e só dá para
   barrá-los ali. Ignorar o pedido enquanto `pendente` evita perder a mensagem de recusa
@@ -515,8 +524,8 @@ fechamento por interação externa, então não precisa de reforço aqui).
   clicado (por baixo é um `Dialog.Close`), e o `preventDefault` cancela esse fechamento
   automático, para o diálogo só sumir quando nós decidirmos (sucesso) e continuar aberto
   mostrando o erro quando o servidor recusa.
-- **Cor.** `negativo` é reservado para mensagem de erro em todo o resto do sistema, e o botão de
-  confirmar exclusão é a única exceção: é o momento em que a ação destrutiva de fato acontece.
+- **Cor.** `negativo` é reservado para mensagem de erro e para a exclusão: o item *Excluir* do menu
+  ⋯ e o botão de confirmar aqui, o momento em que a ação destrutiva de fato acontece.
 
 Conversa com `acaoExcluirLancamento` ([`servidor.md`](servidor.md#actionslancamentots)),
 `ControleAlcance`, `alcance-da-linha.ts` e o `toast` de sucesso.

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -12,9 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { avancarCompetencia, formatarCompetencia } from '@/domain/competencia';
 import { alcanceDaFaixa, type Alcance } from '@/domain/divisao';
 import type { Faixa } from '@/domain/parcelamento';
@@ -45,10 +42,12 @@ type Props = {
   linha: LinhaGrade;
   competencia: string;
   travadas: readonly FaturaTravada[];
+  aberto: boolean;
+  onMudarAberto: (aberto: boolean) => void;
+  idDoFocoAoFechar: string;
 };
 
-export function DialogoExclusao({ linha, competencia, travadas }: Props) {
-  const [aberto, setAberto] = useState(false);
+export function DialogoExclusao({ linha, competencia, travadas, aberto, onMudarAberto, idDoFocoAoFechar }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
 
@@ -60,10 +59,7 @@ export function DialogoExclusao({ linha, competencia, travadas }: Props) {
 
   function aoMudarAberto(novoAberto: boolean) {
     if (!novoAberto && pendente) return;
-    setAberto(novoAberto);
-    // O dialogo fica montado com a linha, e as travadas podem ter mudado desde a ultima abertura.
-    if (novoAberto) setAlcance(padrao());
-    if (!novoAberto) setErro(null);
+    onMudarAberto(novoAberto);
   }
 
   function excluir() {
@@ -79,7 +75,7 @@ export function DialogoExclusao({ linha, competencia, travadas }: Props) {
           );
           return;
         }
-        setAberto(false);
+        onMudarAberto(false);
         const quantas = alvo.final - alvo.inicial + 1;
         toast.success(
           linha.numeroParcelas <= 1
@@ -96,15 +92,14 @@ export function DialogoExclusao({ linha, competencia, travadas }: Props) {
 
   return (
     <AlertDialog open={aberto} onOpenChange={aoMudarAberto}>
-      <AlertDialogTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm">
-          <Trash2 aria-hidden="true" />
-          <span className="sr-only">Excluir</span>
-        </Button>
-      </AlertDialogTrigger>
       <AlertDialogContent
         onEscapeKeyDown={(evento) => {
           if (pendente) evento.preventDefault();
+        }}
+        onCloseAutoFocus={(evento) => {
+          // Sem gatilho proprio, o radix deixaria o foco no body ao fechar.
+          evento.preventDefault();
+          document.getElementById(idDoFocoAoFechar)?.focus();
         }}
       >
         <AlertDialogHeader>

@@ -1,9 +1,16 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { ChevronDown, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { FaixaCor } from '@/components/ui/faixa-cor';
 import type { Grupo } from '@/domain/agrupamento';
 import { formatarBRL } from '@/domain/money';
@@ -43,20 +50,67 @@ type AcoesLinhaProps = {
 };
 
 function AcoesLinha({ linha, competencia, travadas, onEditar }: AcoesLinhaProps) {
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  // A key nova a cada abertura remonta o dialogo: o alcance recomeca com as travadas de agora.
+  const [aberturas, setAberturas] = useState(0);
+  // Editar e Excluir levam o foco ao painel e ao dialogo: sem isto, o menu o puxa de volta ao gatilho.
+  const levaFoco = useRef(false);
+  const idGatilho = idBotaoEditar(linha.chaveDaLinha);
+
   return (
-    // opacity-0, e nao hidden: hidden tiraria os botoes do foco; o focus-within os revela no Tab.
-    <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        id={idBotaoEditar(linha.chaveDaLinha)}
-        onClick={onEditar}
-      >
-        <Pencil aria-hidden="true" />
-        <span className="sr-only">Editar</span>
-      </Button>
-      <DialogoExclusao linha={linha} competencia={competencia} travadas={travadas} />
+    // opacity-0, e nao hidden: hidden tiraria o botao do foco; o focus-within o revela no Tab.
+    <div
+      className={`flex items-center justify-end transition-opacity group-hover:opacity-100 focus-within:opacity-100 ${menuAberto ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {/* modal={false}: o menu modal deixa o body sem clique quando o dialogo abre por cima dele. */}
+      <DropdownMenu modal={false} open={menuAberto} onOpenChange={setMenuAberto}>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" id={idGatilho}>
+            <Ellipsis aria-hidden="true" />
+            <span className="sr-only">Ações de {descricaoDaLinha(linha)}</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(evento) => {
+            if (!levaFoco.current) return;
+            levaFoco.current = false;
+            evento.preventDefault();
+          }}
+        >
+          <DropdownMenuItem
+            onSelect={() => {
+              levaFoco.current = true;
+              onEditar();
+            }}
+          >
+            <Pencil aria-hidden="true" />
+            Editar
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              levaFoco.current = true;
+              setAberturas((n) => n + 1);
+              setExcluindo(true);
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            Excluir
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DialogoExclusao
+        key={aberturas}
+        linha={linha}
+        competencia={competencia}
+        travadas={travadas}
+        aberto={excluindo}
+        onMudarAberto={setExcluindo}
+        idDoFocoAoFechar={idGatilho}
+      />
     </div>
   );
 }
