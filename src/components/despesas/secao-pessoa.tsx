@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { ChevronDown, CircleCheck, CircleDashed, Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +16,7 @@ import { FaixaCor } from '@/components/ui/faixa-cor';
 import type { Grupo } from '@/domain/agrupamento';
 import { formatarBRL } from '@/domain/money';
 import type { FaturaTravada } from '@/domain/trava';
+import { acaoMarcarPago } from '@/server/actions/lancamento';
 import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { chaveDoConferido } from './conferidos';
 import { DialogoExclusao } from './dialogo-exclusao';
@@ -46,10 +48,13 @@ type AcoesLinhaProps = {
   linha: LinhaGrade;
   competencia: string;
   travadas: readonly FaturaTravada[];
+  pago: boolean | null;
+  marcando: boolean;
   onEditar: () => void;
+  onAlternarPago: () => void;
 };
 
-function AcoesLinha({ linha, competencia, travadas, onEditar }: AcoesLinhaProps) {
+function AcoesLinha({ linha, competencia, travadas, pago, marcando, onEditar, onAlternarPago }: AcoesLinhaProps) {
   const [menuAberto, setMenuAberto] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   // A key nova a cada abertura remonta o dialogo: o alcance recomeca com as travadas de agora.
@@ -88,6 +93,12 @@ function AcoesLinha({ linha, competencia, travadas, onEditar }: AcoesLinhaProps)
             <Pencil aria-hidden="true" />
             Editar
           </DropdownMenuItem>
+          {pago !== null && (
+            <DropdownMenuItem disabled={marcando} onSelect={onAlternarPago}>
+              {pago ? <CircleDashed aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+              {pago ? 'Marcar como a pagar' : 'Marcar como pago'}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -144,6 +155,34 @@ function LinhaDaSecao({
 }: LinhaProps) {
   const ref = useRef<HTMLTableRowElement>(null);
   const descricao = descricaoDaLinha(linha);
+  // Otimista ate a pagina voltar revalidada; na recusa, volta sozinho ao valor gravado.
+  const [pago, marcarOtimista] = useOptimistic(linha.pago);
+  const [marcando, iniciar] = useTransition();
+
+  function alternarPago() {
+    if (pago === null) return;
+    const proximo = !pago;
+    iniciar(async () => {
+      marcarOtimista(proximo);
+      try {
+        const resultado = await acaoMarcarPago({
+          id: linha.lancamentoId,
+          versao: linha.versao,
+          numero: linha.numero,
+          pago: proximo,
+        });
+        if (!resultado.ok) {
+          toast.error(
+            resultado.motivo === 'CONFLITO'
+              ? 'Alguém mexeu neste lançamento. Recarregue a página.'
+              : 'Não foi possível marcar.',
+          );
+        }
+      } catch {
+        toast.error('Não foi possível marcar.');
+      }
+    });
+  }
 
   useEffect(() => {
     if (destacada) ref.current?.scrollIntoView({ block: 'center' });
@@ -172,6 +211,16 @@ function LinhaDaSecao({
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className={conferida ? 'text-tinta-apagada line-through' : 'text-tinta'}>{descricao}</span>
+          {pago === true && (
+            <Badge variant="secondary" className="bg-positivo-fundo text-positivo">
+              pago
+            </Badge>
+          )}
+          {pago === false && (
+            <Badge variant="outline" className="font-normal text-tinta-fraca">
+              a pagar
+            </Badge>
+          )}
           {linha.ehReembolso && (
             <Badge variant="secondary" className="bg-atencao-fundo text-atencao">
               a receber
@@ -201,7 +250,15 @@ function LinhaDaSecao({
         {formatarBRL(linha.valorCentavos)}
       </td>
       <td className="px-3 py-2 text-right align-top">
-        <AcoesLinha linha={linha} competencia={competencia} travadas={travadas} onEditar={() => onEditar(linha)} />
+        <AcoesLinha
+          linha={linha}
+          competencia={competencia}
+          travadas={travadas}
+          pago={pago}
+          marcando={marcando}
+          onEditar={() => onEditar(linha)}
+          onAlternarPago={alternarPago}
+        />
       </td>
     </tr>
   );

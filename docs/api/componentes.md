@@ -112,6 +112,18 @@ painel devolver o foco a ele ao fechar. É `modal={false}`: o menu modal deixa o
 quando o diálogo de exclusão abre por cima. *Editar* e *Excluir* impedem o menu de devolver o foco
 ao gatilho ao fechar, porque o painel e o diálogo o levam.
 
+**O pago**, só nas linhas de conta Externa (`linha.pago` não nulo). O selo ao lado da descrição
+só mostra o estado: *pago* em verde, *a pagar* só com contorno, porque âmbar é o *a receber* e
+uma linha Externa de reembolso mostra os dois. A troca é o item *Marcar como pago* ou *Marcar
+como a pagar* do menu, que chama `acaoMarcarPago` ([`actions/lancamento.ts`](servidor.md#actionslancamentots)).
+
+- **Otimista, com `useOptimistic`:** o selo muda na hora e, se o servidor recusar, volta sozinho
+  ao valor gravado, com o aviso por `toast`. Não é `useState` porque, numa compra dividida, as
+  outras partes da mesma parcela só mostram a marca nova lendo `linha.pago` quando a página volta
+  revalidada.
+- **O item fica desabilitado enquanto a marca grava.** As partes de uma compra dividem a versão:
+  trocar a marca numa parte enquanto outra grava dá `CONFLITO`, e o aviso pede para recarregar.
+
 ## despesas/painel-lancamento.tsx
 
 Componente de cliente. O painel lateral que cria **e** edita lançamento, abrindo pela direita
