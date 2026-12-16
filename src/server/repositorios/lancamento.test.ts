@@ -1033,24 +1033,6 @@ describe.skipIf(!podeDestruir)('gravacao com lock otimista', () => {
     expect(await fotografia()).toEqual(antes);
   });
 
-  it('sem mudar nada nao divide, mesmo com o texto antigo em outra grafia', async () => {
-    const reembolso = {
-      ...entrada(),
-      numeroParcelas: 4,
-      competenciaManual: '2026-10',
-      ehReembolso: true,
-      terceiroNome: 'Tia Cida',
-    };
-    const id = await criarOk(reembolso);
-    await prisma.$executeRaw`UPDATE "Lancamento" SET "devedorNome" = 'tia cida' WHERE id = ${id}`;
-    const antes = await fotografia();
-
-    const resultado = await editarLancamento(id, 1, reembolso, 'ESTA_E_SEGUINTES', 3);
-
-    expect(resultado).toEqual({ ok: true });
-    expect(await fotografia()).toEqual(antes);
-  });
-
   it('salvar sem mudar nada passa mesmo com um mes travado no alcance, porque nao escreve', async () => {
     const id = await criarOk({ ...entrada(), numeroParcelas: 4, competenciaManual: '2026-10' });
     await travarFatura('2026-12');

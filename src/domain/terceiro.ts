@@ -6,7 +6,6 @@ export function nomeDoTerceiro(nome: string): string {
   return nome.replace(/\s+/g, ' ').trim();
 }
 
-// A funcao SQL chave_terceiro, da migration dos terceiros, repete esta regra: mudou aqui, muda la.
 export function chaveDoTerceiro(nome: string): string {
   return normalizarTexto(nomeDoTerceiro(nome));
 }

@@ -7,14 +7,15 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 
 **Em 2026-12-13 o bloco 3 (compra dividida) entrou na `main` e foi publicado, e em 2026-12-15 o
 usuário o conferiu na tela, no Passo 17 de [`verificacao-visual.md`](verificacao-visual.md).**
-Falta só a segunda migration, a que apaga `devedorNome`.
 Uma compra pode ser dividida em partes, cada uma com o seu destino (Nardy, Nick, Conjunto ou um
 terceiro) e o seu valor; a grade mostra uma linha por parte, o Resumo e os gráficos contam cada
 parte no seu lugar, e o *A receber* marca o devolvido por parte. A migration
 `20261213120000_partes_da_compra` só acrescenta duas tabelas e foi aplicada em produção em
-2026-12-13, **antes** do push. `devedorNome` saiu do `schema.prisma`; a coluna sai do banco numa
-segunda migration, **depois** do push e do Passo 17 de [`verificacao-visual.md`](verificacao-visual.md)
-(ver *`devedorNome` sai em dois tempos* em [`decisoes.md`](decisoes.md)). O desenho está em
+2026-12-13, **antes** do push. **Em 2026-12-15 a segunda, `20261213130000_tira_devedor_nome`,
+apagou a coluna `devedorNome` e as funções `ligar_terceiros()` e `chave_terceiro`.** Antes dela,
+uma contagem só de leitura em produção mostrou que todo texto em `devedorNome` estava em
+lançamento já ligado a terceiro: nada se perdeu. **Desde então não há volta pela Vercel para
+antes do bloco 3** (ver *`devedorNome` sai em dois tempos* em [`decisoes.md`](decisoes.md)). O desenho está em
 [`specs/2026-12-13-compra-dividida-design.md`](specs/2026-12-13-compra-dividida-design.md), e o
 plano em [`plans/compra-dividida.md`](plans/compra-dividida.md).
 
@@ -168,22 +169,22 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 320 passando e 134 pulados.** Saída literal:
+**`npm test` hoje: 320 passando e 126 pulados.** Saída literal:
 
 ```
  Test Files  23 passed | 7 skipped (30)
-      Tests  320 passed | 134 skipped (454)
+      Tests  320 passed | 126 skipped (446)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-13**: `454 passed
-(454)`, os 320 de cima mais os 134 de banco. Ela rodou depois de a branch de teste nova do Neon ser
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-15**: `446 passed
+(446)`, os 320 de cima mais os 126 de banco. Ela rodou depois de a branch de teste nova do Neon ser
 esvaziada pelo procedimento da armadilha 19 de [`arquitetura.md`](arquitetura.md).
 
-Os 134 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete
+Os 126 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (14),
-`repositorios/lancamento.test.ts` (63), `repositorios/partes.test.ts` (32),
+`repositorios/lancamento.test.ts` (62), `repositorios/partes.test.ts` (32),
 `repositorios/recorrente.test.ts` (7),
-`repositorios/resumo.test.ts` (1) e `repositorios/terceiro.test.ts` (13). Eles rodam com
+`repositorios/resumo.test.ts` (1) e `repositorios/terceiro.test.ts` (6). Eles rodam com
 `npm run test:banco`; a seção sobre isso está mais abaixo. Ficam fora do `npm test` de
 propósito, para que a suíte rápida continue sem rede e sem banco.
 

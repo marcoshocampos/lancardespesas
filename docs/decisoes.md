@@ -988,6 +988,9 @@ lê".
 
 ## A regra da chave existe duas vezes, no domínio e em SQL
 
+**Desde a segunda migration do bloco 3, só no domínio**: a função SQL saiu junto com
+`devedorNome`.
+
 **Onde:** `chaveDoTerceiro` em `src/domain/terceiro.ts` e a função `chave_terceiro` da migration
 `20261210120000_terceiros`.
 
@@ -1055,9 +1058,12 @@ e da conferência na tela: antes do push, o código no ar ainda a grava. A segun
 `ligar_terceiros()` uma última vez, apaga a coluna e apaga as funções `ligar_terceiros()` e
 `chave_terceiro`.
 
-**Até a segunda migration (`20261213130000_tira_devedor_nome`) ser aplicada, o `schema.prisma` e as
-migrations discordam sobre `devedorNome`**: `prisma migrate dev --create-only` geraria um `DROP
-COLUMN`. Nunca gere migration antes da segunda ser aplicada.
+**A segunda migration (`20261213130000_tira_devedor_nome`) foi aplicada em produção em
+2026-12-15**, depois do Passo 17. Uma contagem só de leitura, feita antes, mostrou que todo texto
+em `devedorNome` estava em lançamento já ligado a terceiro, e que nenhum reembolso sem terceiro
+tinha nome: a chamada final de `ligar_terceiros()` não tinha o que ligar. Até ela, o
+`schema.prisma` e as migrations discordavam sobre `devedorNome`, e `prisma migrate dev
+--create-only` teria gerado um `DROP COLUMN`; desde ela, concordam de novo.
 
 **Os limites da volta pela Vercel:**
 

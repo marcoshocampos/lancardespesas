@@ -344,7 +344,7 @@ as contas C6 e Externa, e as oito categorias.
 **Datas e competências são `String` no banco, de propósito.** `DateTime` faria alguma camada
 aplicar fuso e mover a compra do dia do fechamento para a fatura errada.
 
-A migration `20261210120000_terceiros` cria, além da tabela, duas **funções SQL**, `chave_terceiro` (a regra de `chaveDoTerceiro`, repetida em SQL) e `ligar_terceiros()` (cria os terceiros que faltam e liga os reembolsos com nome e sem terceiro). Elas não aparecem no `schema.prisma`, e a migration do bloco 3 vai chamar `ligar_terceiros()` de novo e depois apagar as duas. Os terceiros que ela cria têm id UUID (`gen_random_uuid()`), e os que o app cria têm id cuid; nada depende do formato.
+A migration `20261210120000_terceiros` cria, além da tabela, duas **funções SQL**, `chave_terceiro` (a regra de `chaveDoTerceiro`, repetida em SQL) e `ligar_terceiros()` (cria os terceiros que faltam e liga os reembolsos com nome e sem terceiro). Elas não aparecem no `schema.prisma`, e a segunda migration do bloco 3, `20261213130000_tira_devedor_nome`, chamou `ligar_terceiros()` de novo e depois apagou as duas. Os terceiros que ela cria têm id UUID (`gen_random_uuid()`), e os que o app cria têm id cuid; nada depende do formato.
 
 `Preferencia` está na spec mas **não existe no banco** — é de Fase 2. `Recorrente` existe desde
 a migration `recorrentes`.
@@ -662,8 +662,8 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     mesmo que a edição troque o nome ou desligue a marca, e a nova chamada do bloco 3 não
     repara isso. Mantenha curta a janela entre a migration e o push, e não crie nem edite reembolso nela: o código
     velho que cria ou divide um reembolso também o deixa sem ligação (*Sem terceiro* na grade).
-    Opcional, com a palavra do usuário: `SELECT ligar_terceiros()` uma vez em produção depois do
-    push, idempotente.
+    Desde a segunda migration do bloco 3 a função `ligar_terceiros()` não existe mais, e a
+    coluna `devedorNome` também não.
 
 24. **O build tem que gerar o client do Prisma: `prisma generate && next build`.** A Vercel
     reaproveita o `node_modules` entre deploys, e com ele o client gerado em

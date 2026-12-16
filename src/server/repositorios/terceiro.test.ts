@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { chaveDoTerceiro } from '@/domain/terceiro';
 import { prisma } from '../db';
-import { criarLancamento, type EntradaLancamento } from './lancamento';
 import { acharTerceiro, resolverTerceiro } from './terceiro';
 
 // Apaga dado do banco apontado: so roda pelo npm run test:banco, nunca com TESTE_DESTRUTIVO=1 a mao.
@@ -9,8 +7,6 @@ const podeDestruir = process.env.TESTE_DESTRUTIVO === '1';
 
 describe.skipIf(!podeDestruir)('terceiro no banco', () => {
   let bancoLiberado = false;
-  let categoriaId: string;
-  let membroId: string;
 
   // Recusa banco com dado real. Roda uma vez, antes da primeira gravacao.
   async function exigirBancoLivre(): Promise<void> {
@@ -36,8 +32,6 @@ describe.skipIf(!podeDestruir)('terceiro no banco', () => {
 
   beforeAll(async () => {
     await exigirBancoLivre();
-    categoriaId = (await prisma.categoria.findFirstOrThrow()).id;
-    membroId = (await prisma.membro.findFirstOrThrow()).id;
   });
 
   beforeEach(async () => {
@@ -46,126 +40,6 @@ describe.skipIf(!podeDestruir)('terceiro no banco', () => {
 
   afterAll(async () => {
     await limpar();
-  });
-
-  const entrada = (): EntradaLancamento => ({
-    descricao: 'loja online',
-    valorCentavos: 2500,
-    origemValor: 'POR_PARCELA',
-    dataCompra: '2026-08-01',
-    numeroParcelas: 1,
-    escopo: 'PESSOAL',
-    contaId: 'conta-c6',
-    categoriaId,
-    membroId,
-  });
-
-  async function reembolsoAntigo(
-    devedorNome: string | null,
-    extras: { criadoEm?: Date; deletadoEm?: Date; comum?: boolean } = {},
-  ): Promise<string> {
-    const resultado = await criarLancamento(entrada());
-    if (!resultado.ok) throw new Error(`criacao recusada: ${resultado.motivo}`);
-    await prisma.lancamento.update({
-      where: { id: resultado.id },
-      data: {
-        statusReembolso: extras.comum ? null : 'PENDENTE',
-        ...(extras.criadoEm ? { criadoEm: extras.criadoEm } : {}),
-        ...(extras.deletadoEm ? { deletadoEm: extras.deletadoEm } : {}),
-      },
-    });
-    await prisma.$executeRaw`UPDATE "Lancamento" SET "devedorNome" = ${devedorNome} WHERE id = ${resultado.id}`;
-    return resultado.id;
-  }
-
-  async function ligar(): Promise<number> {
-    const [linha] = await prisma.$queryRaw<{ ligados: number }[]>`SELECT ligar_terceiros() AS ligados`;
-    return linha?.ligados ?? -1;
-  }
-
-  const terceiroDe = async (id: string) =>
-    (await prisma.lancamento.findUniqueOrThrow({ where: { id }, include: { terceiro: true } })).terceiro;
-
-  describe('chave_terceiro', () => {
-    it('da a mesma chave que chaveDoTerceiro', async () => {
-      const nomes = [
-        'Fulana',
-        '  FULÂNA ',
-        'Fulana\tde  Tal',
-        'Fulana\u00a0de Tal',
-        'Conceição',
-        'Ciclana-João',
-        '   ',
-      ];
-      for (const nome of nomes) {
-        const [linha] = await prisma.$queryRaw<{ chave: string }[]>`SELECT chave_terceiro(${nome}) AS chave`;
-        expect(linha?.chave, nome).toBe(chaveDoTerceiro(nome));
-      }
-    });
-  });
-
-  describe('ligar_terceiros', () => {
-    it('junta as grafias pela chave e fica com a mais usada', async () => {
-      const ids = [
-        await reembolsoAntigo('fulana', { criadoEm: new Date('2026-01-01T12:00:00Z') }),
-        await reembolsoAntigo('Fulana'),
-        await reembolsoAntigo(' Fulana  '),
-      ];
-
-      expect(await ligar()).toBe(3);
-
-      const terceiros = await prisma.terceiro.findMany();
-      expect(terceiros).toHaveLength(1);
-      expect(terceiros[0]?.nome).toBe('Fulana');
-      expect(terceiros[0]?.chave).toBe('fulana');
-      for (const id of ids) expect((await terceiroDe(id))?.id).toBe(terceiros[0]?.id);
-    });
-
-    it('no empate, fica com a grafia do lancamento mais antigo', async () => {
-      await reembolsoAntigo('beltrana', { criadoEm: new Date('2026-02-01T12:00:00Z') });
-      await reembolsoAntigo('Beltrana', { criadoEm: new Date('2026-01-01T12:00:00Z') });
-
-      await ligar();
-
-      expect((await prisma.terceiro.findFirstOrThrow()).nome).toBe('Beltrana');
-    });
-
-    it('liga tambem os da lixeira', async () => {
-      const id = await reembolsoAntigo('Fulana', { deletadoEm: new Date() });
-
-      await ligar();
-
-      expect((await terceiroDe(id))?.nome).toBe('Fulana');
-    });
-
-    it('reusa o terceiro que ja existe com a chave, sem trocar o nome', async () => {
-      const existente = await prisma.terceiro.create({ data: { nome: 'Fulana', chave: 'fulana' } });
-      const id = await reembolsoAntigo('FULANA');
-
-      expect(await ligar()).toBe(1);
-
-      expect(await prisma.terceiro.count()).toBe(1);
-      expect((await terceiroDe(id))?.id).toBe(existente.id);
-      expect((await terceiroDe(id))?.nome).toBe('Fulana');
-    });
-
-    it('ignora reembolso sem nome e lancamento comum com nome', async () => {
-      const semNome = await reembolsoAntigo(null);
-      const soEspacos = await reembolsoAntigo('   ');
-      const comum = await reembolsoAntigo('Ciclana', { comum: true });
-
-      expect(await ligar()).toBe(0);
-
-      expect(await prisma.terceiro.count()).toBe(0);
-      for (const id of [semNome, soEspacos, comum]) expect(await terceiroDe(id)).toBeNull();
-    });
-
-    it('rodar de novo nao liga nada que ja esta ligado', async () => {
-      await reembolsoAntigo('Fulana');
-      expect(await ligar()).toBe(1);
-      expect(await ligar()).toBe(0);
-      expect(await prisma.terceiro.count()).toBe(1);
-    });
   });
 
   describe('resolverTerceiro', () => {

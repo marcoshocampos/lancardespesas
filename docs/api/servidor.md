@@ -49,9 +49,7 @@ em [terceiros como cadastro](../specs/2026-12-09-terceiros-como-cadastro-design.
 
 `nome` é como se exibe: aparado, com os espaços do meio reduzidos a um. `chave` é o nome sem
 acento, sem caixa e sem espaço sobrando, é `@unique`, e é o que decide se dois nomes são o mesmo
-terceiro. Calculada por [`chaveDoTerceiro`](dominio.md#terceirots) e, na migration, pela função
-SQL `chave_terceiro`; a regra existe duas vezes, e o porquê está em
-[a regra da chave existe duas vezes](../decisoes.md#a-regra-da-chave-existe-duas-vezes-no-domínio-e-em-sql).
+terceiro. Calculada por [`chaveDoTerceiro`](dominio.md#terceirots).
 
 ### `Lancamento`
 
@@ -79,10 +77,6 @@ A compra ou despesa registrada, uma vez. É a parcela, e não ele, que aparece n
 - Na compra **dividida** (com `partes`), `statusReembolso` e `terceiroId` ficam nulos: quem é
   reembolso são as partes de terceiros. `escopo` e `membroId` dizem **quem adiantou** o dinheiro
   delas; numa divisão só do casal, a gravação grava `CONJUNTO`.
-- `devedorNome`: saiu do `schema.prisma` no bloco 3, e o código não o lê nem o grava. A coluna
-  continua no banco, nula em todo lançamento criado desde então, até a migration de remoção, que
-  roda depois do push do bloco 3 (ver o
-  [design da compra dividida, 5.2](../specs/2026-12-13-compra-dividida-design.md#52-duas-migrations-em-dois-momentos)).
 - `versao`: o lock otimista; toda gravação faz `WHERE versao = ?` e soma 1.
 - `deletadoEm`: nada é apagado de verdade; a lixeira é `deletadoEm` preenchido.
 - `recorrenteId` e `competenciaRecorrente`: de qual recorrente e de qual competência este

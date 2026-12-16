@@ -522,13 +522,9 @@ A chave que decide se dois nomes são o mesmo terceiro: sem acento, em minúscul
 sobrando. `"Fulana"`, `"fulana"` e `"  FULÂNA "` dão a mesma chave, que é coluna única no
 banco. Nome vazio dá `''`.
 
-- **Regra:** a migration repete esta regra em SQL, na função `chave_terceiro`, para ligar os
-  nomes que já existiam. As duas têm que dar o mesmo resultado, e
-  `src/server/repositorios/terceiro.test.ts` compara. Mudou uma, muda a outra.
-- **Por quê, e o limite conhecido:**
-  [decisões](../decisoes.md#a-regra-da-chave-existe-duas-vezes-no-domínio-e-em-sql). U+FEFF,
-  U+2007 e U+202F no meio do nome, e U+0085 também nas pontas, podem dar chaves diferentes no
-  JS e no Postgres.
+- **Regra:** é a única cópia da regra. A função SQL `chave_terceiro`, que a repetia para a
+  migration dos terceiros, saiu na segunda migration do bloco 3 (ver
+  [decisões](../decisoes.md#a-regra-da-chave-existe-duas-vezes-no-domínio-e-em-sql)).
 
 ### `situacaoDoNome(nome, terceiros): SituacaoDoNome`
 
