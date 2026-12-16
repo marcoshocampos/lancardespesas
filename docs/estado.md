@@ -199,7 +199,7 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 **`npm test` hoje: 332 passando e 139 pulados.** Saída literal:
 
 ```
- Test Files  24 passed | 7 skipped (31)
+ Test Files  24 passed | 8 skipped (32)
       Tests  332 passed | 139 skipped (471)
 ```
 

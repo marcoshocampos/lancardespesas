@@ -487,7 +487,11 @@ Liga ou desliga a marca de pago numa parcela de lançamento de conta Externa.
   nenhum**, e não consulta trava: a trava é da fatura, e conta Externa não tem fatura.
 - **Retorno:** no sucesso, `versao` é a versão nova do lançamento (a recebida mais 1).
 - **Por quê:** o lock é o do lançamento, como em toda gravação dele, e lock e marca vão na mesma
-  transação. Ver [o pago é da parcela](../decisoes.md#o-pago-é-da-parcela-e-só-em-conta-externa).
+  transação. O tipo da conta é lido antes do lock sem risco: trocar a conta exige editar, editar
+  sobe a versão e o `updateMany` com a versão lida falha, e o tipo de uma conta não se edita.
+  Nenhuma parcela de cartão tem `pago` verdadeiro, porque `marcarPago` recusa cartão e a migration
+  só marcou Externa, e por isso a edição olha só a conta nova para levar o pago.
+  Ver [o pago é da parcela](../decisoes.md#o-pago-é-da-parcela-e-só-em-conta-externa).
 - **Recusa:** `NAO_E_EXTERNA`, para lançamento de cartão, sem mudar nada; `CONFLITO`, com `atual`,
   para versão velha ou lançamento na lixeira.
 - **Lança:** `Lancamento <id> nao tem parcela <n>`, que é defeito da tela, e o `throw` desfaz o
@@ -519,7 +523,7 @@ Uma parcela na grade do mês, ou, numa compra dividida, **uma parte de uma parce
 mostra parcela, nunca lançamento** ([decisão](../decisoes.md#a-grade-mostra-parcela-nunca-lançamento)).
 
 - `chaveDaLinha` é única na grade: o `parcelaId` na compra sem divisão, `parcelaId:parteId` na
-  dividida, onde várias linhas têm a mesma parcela. É a chave do React, do botão de editar e do
+  dividida, onde várias linhas têm a mesma parcela. É a chave do React, do botão ⋯ da linha e do
   controle de alcance da exclusão.
 - `valorCentavos` é o valor **da linha**: a parcela, ou a **fatia** da parte na parcela.
   `parcelaValorCentavos` é a parcela inteira, igual a `valorCentavos` na compra sem divisão; a

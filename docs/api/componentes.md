@@ -110,7 +110,8 @@ soltos, e é onde se troca o pago (abaixo). Aparece como eles: ao passar o mouse
 teclado, e fica visível enquanto aberto. O gatilho tem o id `idBotaoEditar(chaveDaLinha)`, para o
 painel devolver o foco a ele ao fechar. É `modal={false}`: o menu modal deixa o `body` sem clique
 quando o diálogo de exclusão abre por cima. *Editar* e *Excluir* impedem o menu de devolver o foco
-ao gatilho ao fechar, porque o painel e o diálogo o levam.
+ao gatilho ao fechar, porque o painel e o diálogo o levam. O conteúdo do menu leva
+`aria-labelledby` com o mesmo id do gatilho, porque o id próprio dele tira o que o radix poria.
 
 **O pago**, só nas linhas de conta Externa (`linha.pago` não nulo). O selo ao lado da descrição
 só mostra o estado: *pago* em verde, *a pagar* só com contorno, porque âmbar é o *a receber* e
@@ -123,6 +124,7 @@ como a pagar* do menu, que chama `acaoMarcarPago` ([`actions/lancamento.ts`](ser
   revalidada.
 - **O item fica desabilitado enquanto a marca grava.** As partes de uma compra dividem a versão:
   trocar a marca numa parte enquanto outra grava dá `CONFLITO`, e o aviso pede para recarregar.
+  *Editar* também fica desabilitado, porque o painel guarda a versão ao abrir.
 
 ## despesas/painel-lancamento.tsx
 
@@ -188,7 +190,7 @@ vista.
 
 ### `idBotaoEditar(chaveDaLinha): string`
 
-Id previsível do botão de editar de cada linha da grade: uma parcela de compra dividida tem várias. `secao-pessoa.tsx` marca o
+Id previsível do botão ⋯ (o gatilho do menu de ações) de cada linha da grade: uma parcela de compra dividida tem várias. `secao-pessoa.tsx` marca o
 botão com ele, e o painel o usa para achar o alvo do foco quando fecha no modo editar. Pela
 `chaveDaLinha`, e não pelo `parcelaId`: as partes de uma compra dividida dividem a mesma parcela.
 

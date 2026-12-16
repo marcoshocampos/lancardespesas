@@ -78,6 +78,7 @@ function AcoesLinha({ linha, competencia, travadas, pago, marcando, onEditar, on
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
+          aria-labelledby={idGatilho}
           onCloseAutoFocus={(evento) => {
             if (!levaFoco.current) return;
             levaFoco.current = false;
@@ -85,6 +86,7 @@ function AcoesLinha({ linha, competencia, travadas, pago, marcando, onEditar, on
           }}
         >
           <DropdownMenuItem
+            disabled={marcando}
             onSelect={() => {
               levaFoco.current = true;
               onEditar();
