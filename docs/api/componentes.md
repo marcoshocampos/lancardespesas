@@ -88,9 +88,9 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   conta ficam. Funciona com a seção minimizada, interrompe a propagação do clique (senão também
   minimizaria) e não pede confirmação, por decisão do usuário. Depois de desmarcar, o foco vai
   para o botão de minimizar da seção: o Desmarcar some, e sem isso o foco cairia no `body`.
-- **Editar e excluir só aparecem sob o cursor**, por `opacity-0` e não por `hidden`: `hidden`
-  tiraria os botões do fluxo de foco. O `focus-within` no próprio wrapper cobre o Tab chegando
-  a qualquer um dos dois, sem depender do mouse. A mensagem de erro da exclusão mora dentro do
+- **O ⋯ só aparece sob o cursor**, por `opacity-0` e não por `hidden`: `hidden` tiraria o botão
+  do fluxo de foco. O `focus-within` no próprio wrapper cobre o Tab chegando a ele, sem depender
+  do mouse, e o menu aberto o mantém visível. A mensagem de erro da exclusão mora dentro do
   `DialogoExclusao`, então não depende do foco ou do mouse continuarem na linha.
 - **Descrição.** A linha mostra `descricaoDaLinha` ([abaixo](#despesasdescricao-da-linhats)),
   e a data repetida da linha anterior, na mesma seção, esmaece. Vazio na coluna *Parc.* quando
@@ -102,8 +102,6 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   porque borda e sombra em linha de tabela não desenham igual em todo navegador.
 - **Conferida.** Marca visual guardada no navegador: apaga a linha e risca a descrição e o
   valor. A chave é `chaveDoConferido(lancamentoId, numero)`.
-- O botão de editar leva o id de `idBotaoEditar(chaveDaLinha)`, e o painel o usa como alvo do
-  foco ao fechar.
 - Linha de parte mostra a marca *parte de R$ X*, com a parcela inteira, e abre a compra inteira
   no painel.
 
@@ -161,7 +159,7 @@ para Esc e clique fora, tratados no `SheetContent`.
 **O foco volta a quem abriu.** `focoAoFecharRef` guarda o alvo do foco ao **abrir**, e não ao
 fechar: `onFechar` zera `estado` antes de a animação de fechar terminar, então ler `estado` em
 `onCloseAutoFocus` só acharia o modo criar, já de volta a `null`, e nunca a linha editada. O
-alvo é o botão do topo (criar), o `focoAoFechar` do estado (criar pelo flutuante) ou o lápis da
+alvo é o botão do topo (criar), o `focoAoFechar` do estado (criar pelo flutuante) ou o ⋯ da
 linha (editar). Se essa linha não existir mais no DOM (saiu da grade depois de salvar),
 `getElementById` devolve `null` e o foco cai no botão fixo do topo: nunca fica sem foco.
 
