@@ -199,14 +199,14 @@ de um componente de servidor viver dentro de um de cliente sem virar prop serial
 |---|---|---|
 | `chips-conta.tsx` | não | Filtro por conta, no topo da grade |
 | `grade-lancamentos.tsx` | **sim** | A grade do mês, uma linha por **parcela**; abre o painel e guarda os dois estados vazios |
-| `secao-pessoa.tsx` | **sim** | Um grupo da grade: cabeçalho com a seta (`aria-expanded`), a cor do membro, o subtotal e o botão *Desmarcar (N)*, com o clique de minimizar no contêiner; as linhas, que somem quando minimizada, com o nome do terceiro depois da descrição |
+| `secao-pessoa.tsx` | **sim** | Um grupo da grade: cabeçalho com a seta (`aria-expanded`), a cor do membro, o subtotal e o botão *Desmarcar (N)*, com o clique de minimizar no contêiner; as linhas, que somem quando minimizada, com o nome do terceiro depois da descrição; em cada linha, o menu ⋯ (*Editar*, *Marcar como pago* nas linhas Externas, *Excluir*) e o selo *pago* ou *a pagar* nas linhas Externas |
 | `painel-lancamento.tsx` | **sim** | Criar **e** editar no mesmo painel, com o campo **Fatura**, o aviso da data, *Começa na parcela*, o alcance e a frase da trava |
 | `controle-alcance.tsx` | **sim** | O controle segmentado *só esta / esta e as seguintes / todas*, com a razão escrita quando um alcance está desabilitado; serve ao painel e à exclusão |
 | `alcance-da-linha.ts` | não | Quais alcances uma linha admite e por quê, a partir das travadas da janela; puro, sem estado |
 | `conferidos.ts` | não | A marca de conferido da grade: chave por lançamento e número da parcela, serialização pura com teste ao lado; `desmarcarConferidos`, que limpa de uma vez as chaves de uma seção; e o hook `useConferidos`, que lê e grava o `localStorage` por `useSyncExternalStore` |
 | `secoes-minimizadas.ts` | não | As seções minimizadas da grade: nome do cookie, chave `CONJUNTO`, achar o valor no `document.cookie`, ler, alternar e serializar com ponto como separador; puro, sem `'use client'` porque o servidor e o cliente leem o mesmo nome, com teste ao lado |
 | `descricao-da-linha.ts` | não | O texto da descrição na grade: `descricao - Nome` para reembolso com terceiro, o nome lido do cadastro; só exibição, puro, com teste ao lado |
-| `dialogo-exclusao.tsx` | **sim** | A confirmação de exclusão, desenhada — não o `window.confirm` do navegador — com o alcance e o texto do que sai |
+| `dialogo-exclusao.tsx` | **sim** | A confirmação de exclusão, desenhada — não o `window.confirm` do navegador — com o alcance e o texto do que sai, aberto pelo item *Excluir* do menu ⋯ da linha |
 | `barra-busca.tsx` | não | A busca: um formulário GET para o próprio Despesas, com `q` |
 | `resultados-busca.tsx` | não | Os resultados de todos os meses, um por **lançamento**, no lugar da grade |
 | `partes-do-painel.ts` | não | As partes do painel: o estado da lista, a soma e o totalizador, a conversão entre o que se digita e as `ParteDigitada` |
@@ -283,7 +283,7 @@ Morou em `configuracoes/` até ganhar destino na barra, logo depois de Despesas.
 
 ### `ui/` — as primitivas do shadcn
 
-`alert-dialog`, `badge`, `button`, `input`, `label`, `select`, `sheet`, `sonner`, `switch`.
+`alert-dialog`, `badge`, `button`, `dropdown-menu`, `input`, `label`, `select`, `sheet`, `sonner`, `switch`.
 São geradas pelo shadcn e revestidas com os tokens da casa. **Não escreva cor literal aqui** —
 o `select.tsx` é o que carrega a armadilha 11.
 
@@ -668,6 +668,11 @@ trazem o **fato medido** junto, porque conselho sem evidência é a primeira coi
     velho que cria ou divide um reembolso também o deixa sem ligação (*Sem terceiro* na grade).
     Desde a segunda migration do bloco 3 a função `ligar_terceiros()` não existe mais, e a
     coluna `devedorNome` também não.
+
+    **A migration do pago também só soma, e também tem um limite na volta.** O código antigo não
+    conhece `Parcela.pago`: ao editar um lançamento de conta Externa, ele apaga e regera as
+    parcelas, e as regeradas nascem `false`. Entre o `migrate deploy` e o push, ou depois de um
+    *rollback*, ninguém edita lançamento Externo; criar e excluir continuam seguros.
 
 24. **O build tem que gerar o client do Prisma: `prisma generate && next build`.** A Vercel
     reaproveita o `node_modules` entre deploys, e com ele o client gerado em

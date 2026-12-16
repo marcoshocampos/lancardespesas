@@ -5,6 +5,17 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 
 ## Onde estamos
 
+**Em 2026-12-16 o bloco C da segunda lista de melhorias — pago em lançamento de conta Externa —
+ficou pronto na branch `pago-em-conta-externa`, sem merge, com a migration
+`20261216120000_pago_da_parcela` ainda não aplicada em produção e sem push.** Cada parcela de
+conta Externa ganhou a marca de pago, gravada no banco, e o menu ⋯ tomou o lugar do lápis e da
+lixeira em todas as linhas do Despesas. O desenho está em
+[`specs/2026-12-16-pago-em-conta-externa-design.md`](specs/2026-12-16-pago-em-conta-externa-design.md),
+e a conferência na tela, que é do usuário, no Passo 20 de [`verificacao-visual.md`](verificacao-visual.md).
+A publicação tem ordem: `migrate deploy` em produção, com a palavra do usuário; a consulta de
+conferência do corte; e o push logo em seguida, sem editar lançamento Externo nessa janela. O
+próximo é o export do Despesas em PDF e Excel.
+
 **Em 2026-12-16 o bloco B da segunda lista de melhorias — a mensagem de cobrança por terceiro —
 entrou na `main` e foi publicado, junto com o bloco A, num push só e sem migration.** O plano era
 esperar o bloco C para subir os três juntos; o usuário pediu o push de A e B antes. Cada
@@ -12,8 +23,6 @@ terceiro do *A receber* ganhou o botão *Copiar cobrança*, que copia uma mensag
 WhatsApp. O desenho está em
 [`specs/2026-12-16-mensagem-de-cobranca-design.md`](specs/2026-12-16-mensagem-de-cobranca-design.md),
 e a conferência na tela, que é do usuário, no Passo 19 de [`verificacao-visual.md`](verificacao-visual.md).
-O próximo é o bloco C (pago em lançamento de conta Externa, que hoje não existe); depois, o
-export do Despesas em PDF e Excel.
 
 **Em 2026-12-16 o bloco A da segunda lista de melhorias — recorrentes por pessoa e desmarcar por
 seção — entrou na `main` e foi publicado junto com o bloco B, sem migration.** Os Passos 18 e 19
@@ -187,20 +196,20 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 332 passando e 126 pulados.** Saída literal:
+**`npm test` hoje: 332 passando e 139 pulados.** Saída literal:
 
 ```
  Test Files  24 passed | 7 skipped (31)
-      Tests  332 passed | 126 skipped (458)
+      Tests  332 passed | 139 skipped (471)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-16**: `458 passed
-(458)`, os 332 de cima mais os 126 de banco. A branch de teste do Neon estava vazia, como
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-16**: `471 passed
+(471)`, os 332 de cima mais os 139 de banco. A branch de teste do Neon estava vazia, como
 a armadilha 19 de [`arquitetura.md`](arquitetura.md) exige.
 
-Os 126 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em sete
+Os 139 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em oito
 arquivos: `repositorios/busca.test.ts` (4), `repositorios/configuracao.test.ts` (14),
-`repositorios/lancamento.test.ts` (62), `repositorios/partes.test.ts` (32),
+`repositorios/lancamento.test.ts` (62), `repositorios/pago.test.ts` (13), `repositorios/partes.test.ts` (32),
 `repositorios/recorrente.test.ts` (7),
 `repositorios/resumo.test.ts` (1) e `repositorios/terceiro.test.ts` (6). Eles rodam com
 `npm run test:banco`; a seção sobre isso está mais abaixo. Ficam fora do `npm test` de
