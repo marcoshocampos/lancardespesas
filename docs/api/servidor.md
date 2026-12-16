@@ -556,6 +556,8 @@ número de parcela.
 Um reembolso que cai no mês, para a seção *A receber de terceiros*.
 
 - `valorCentavos` é o valor **da parcela**, e não o do lançamento: é o que cai neste mês.
+- `dataCompra` é a data da compra (`AAAA-MM-DD`), a do lançamento, igual em todas as parcelas: é
+  o que a mensagem de cobrança mostra em cada item.
 - `membroNome` é quem pagou, `null` em conjunto. `terceiroId` e `terceiroNome` são o terceiro que
   vai devolver, `null` em reembolso antigo sem terceiro.
 - `recebido` é se já devolveram **esta** parcela; num parcelado, cada mês tem o seu.

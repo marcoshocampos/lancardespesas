@@ -977,6 +977,13 @@ decisão em [a seção "A receber" não guarda data](../decisoes.md#a-seção-a-
   andamento; cada item manda a maior entre a `versao` da linha e a devolvida. Enquanto um
   interruptor do lançamento está em andamento, os outros dele ficam desabilitados: as partes da
   mesma compra dividem a `versao` do lançamento, e a segunda marca mandaria a velha.
+- **Copiar cobrança.** No cabeçalho de cada grupo com terceiro e com algo em aberto, um botão
+  monta o texto por `montarCobranca` ([`cobranca.ts`](dominio.md#cobrancats)) e o grava na área
+  de transferência (`navigator.clipboard.writeText`), com o aviso *Cobrança de ‹nome› copiada.*;
+  se o navegador recusar, *Não foi possível copiar.* O grupo *Sem terceiro* não tem botão: não há
+  nome para a saudação. A mensagem usa as linhas como vieram do servidor, e não o estado otimista
+  dos interruptores: ligar *Recebido* e copiar no mesmo instante pode levar o estado de um
+  momento antes, e isso foi aceito.
 
 ## resumo/trava-fatura.tsx
 

@@ -1,9 +1,12 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { agruparPorTerceiro, type GrupoDoTerceiro } from '@/domain/a-receber';
+import { montarCobranca } from '@/domain/cobranca';
 import { formatarBRL } from '@/domain/money';
 import { acaoMarcarReembolso } from '@/server/actions/lancamento';
 import type { LinhaAReceber } from '@/server/repositorios/resumo';
@@ -76,18 +79,43 @@ function chaveDoItem(linha: LinhaAReceber): string {
   return `${linha.lancamentoId}-${linha.numero}-${linha.parteId ?? 'inteira'}`;
 }
 
+async function copiarCobranca(texto: string, terceiroNome: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    toast.success(`Cobrança de ${terceiroNome} copiada.`);
+  } catch {
+    toast.error('Não foi possível copiar.');
+  }
+}
+
 function GrupoAReceber({ grupo, sincronia }: { grupo: GrupoDoTerceiro<LinhaAReceber>; sincronia: Sincronia }) {
   const idTitulo = `a-receber-de-${grupo.terceiroId ?? 'sem-terceiro'}`;
+  const terceiroNome = grupo.terceiroNome;
+  const cobranca = terceiroNome === null ? null : montarCobranca(terceiroNome, grupo.linhas);
 
   return (
     <section aria-labelledby={idTitulo}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-borda-suave pb-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-borda-suave pb-1.5">
         <h3 id={idTitulo} className="text-sm font-medium text-tinta">
-          {grupo.terceiroNome ?? 'Sem terceiro'}
+          {terceiroNome ?? 'Sem terceiro'}
         </h3>
-        <p className="text-xs text-tinta-fraca">
-          <ValorEmAberto aberto={grupo.abertoCentavos} total={grupo.totalCentavos} />
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs text-tinta-fraca">
+            <ValorEmAberto aberto={grupo.abertoCentavos} total={grupo.totalCentavos} />
+          </p>
+          {cobranca !== null && terceiroNome !== null && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => copiarCobranca(cobranca, terceiroNome)}
+              aria-label={`Copiar cobrança de ${terceiroNome}`}
+            >
+              <Copy aria-hidden="true" />
+              Copiar cobrança
+            </Button>
+          )}
+        </div>
       </div>
 
       <ul className="divide-y divide-borda-suave">
