@@ -732,6 +732,43 @@ export async function marcarReembolso(
   });
 }
 
+type ResultadoPago =
+  | { ok: true; versao: number }
+  | { ok: false; motivo: 'CONFLITO'; atual: unknown }
+  | { ok: false; motivo: 'NAO_E_EXTERNA' };
+
+export async function marcarPago(
+  id: string,
+  versao: number,
+  numero: number,
+  pago: boolean,
+): Promise<ResultadoPago> {
+  return prisma.$transaction(async (tx): Promise<ResultadoPago> => {
+    const atual = await tx.lancamento.findUnique({
+      where: { id },
+      select: { conta: { select: { tipo: true } } },
+    });
+    if (atual && atual.conta.tipo !== 'EXTERNA') {
+      return { ok: false, motivo: 'NAO_E_EXTERNA' };
+    }
+
+    const alteradas = await tx.lancamento.updateMany({
+      where: { id, versao, deletadoEm: null },
+      data: { versao: { increment: 1 } },
+    });
+    if (alteradas.count === 0) return conflito(tx, id);
+
+    const marcadas = await tx.parcela.updateMany({
+      where: { lancamentoId: id, numero },
+      data: { pago },
+    });
+    if (marcadas.count === 0) {
+      throw new Error(`Lancamento ${id} nao tem parcela ${numero}`);
+    }
+    return { ok: true, versao: versao + 1 };
+  });
+}
+
 export async function restaurarLancamento(
   id: string,
   versao: number,

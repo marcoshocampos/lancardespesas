@@ -12,6 +12,7 @@ import {
   criarLancamento,
   editarLancamento,
   excluirLancamento,
+  marcarPago,
   marcarReembolso,
   restaurarLancamento,
 } from '../repositorios/lancamento';
@@ -116,6 +117,21 @@ export async function acaoMarcarReembolso(dados: unknown) {
     revalidatePath('/resumo');
     revalidatePath('/despesas');
   }
+  return resultado;
+}
+
+const esquemaPago = z.object({
+  id: z.string().min(1),
+  versao: z.number().int().min(1),
+  numero: z.number().int().min(1),
+  pago: z.boolean(),
+});
+
+export async function acaoMarcarPago(dados: unknown) {
+  await exigirSessao();
+  const { id, versao, numero, pago } = esquemaPago.parse(dados);
+  const resultado = await marcarPago(id, versao, numero, pago);
+  if (resultado.ok) revalidatePath('/despesas');
   return resultado;
 }
 

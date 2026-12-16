@@ -107,6 +107,11 @@ edição, porque as parcelas são recriadas. Apagar o lançamento apaga as parce
 parcela, e isso não muda valor nenhum
 ([regras de negócio](../regras-de-negocio.md#6-reembolso-de-terceiro)).
 
+`pago` só tem sentido em conta Externa: a parcela daquele mês já foi paga. Nasce `false`, inclusive
+pela recorrente, e não muda valor nenhum. Em cartão fica `false` e não é lido: quem se paga é a
+fatura. A migration que a criou marcou como pagas as parcelas Externas anteriores a `2026-12`
+([design](../specs/2026-12-16-pago-em-conta-externa-design.md)).
+
 ### `Rateio`
 
 A cota de cada membro num lançamento `CONJUNTO`: só o `percentual` é gravado (50/50 por padrão).
@@ -467,6 +472,23 @@ Liga ou desliga a marca de "já devolveram" numa parcela de reembolso.
   `CONFLITO`, com `atual`.
 - **Lança:** `Lancamento <id> nao tem parcela <n>`. A tela só oferece parcela que existe, então é
   defeito, não conflito, e o `throw` desfaz o incremento da versão junto.
+
+### `marcarPago(id, versao, numero, pago): Promise<ResultadoPago>`
+
+`ResultadoPago` é `{ ok: true, versao }`, a recusa de conflito, ou `{ ok: false, motivo: 'NAO_E_EXTERNA' }`.
+
+Liga ou desliga a marca de pago numa parcela de lançamento de conta Externa.
+
+- **Regra:** por parcela, como o recebido: num boleto parcelado, pagar outubro não marca novembro.
+  Numa compra dividida a marca é da parcela, e vale para todas as partes dela. **Não altera valor
+  nenhum**, e não consulta trava: a trava é da fatura, e conta Externa não tem fatura.
+- **Retorno:** no sucesso, `versao` é a versão nova do lançamento (a recebida mais 1).
+- **Por quê:** o lock é o do lançamento, como em toda gravação dele, e lock e marca vão na mesma
+  transação. Ver [o pago é da parcela](../decisoes.md#o-pago-é-da-parcela-e-só-em-conta-externa).
+- **Recusa:** `NAO_E_EXTERNA`, para lançamento de cartão, sem mudar nada; `CONFLITO`, com `atual`,
+  para versão velha ou lançamento na lixeira.
+- **Lança:** `Lancamento <id> nao tem parcela <n>`, que é defeito da tela, e o `throw` desfaz o
+  incremento da versão junto.
 
 ### `restaurarLancamento(id, versao): Promise<ResultadoGravacao>`
 
@@ -1005,6 +1027,15 @@ Marca a parcela de um reembolso como devolvida (ou desfaz) por
   compra dividida. Só revalida, e só quando grava, `/resumo` (que mostra
   a lista) e `/despesas` (que mostra o selo de reembolso na linha).
 - **Devolve à tela:** `ok` (com a `versao` nova do lançamento), `CONFLITO` ou `NAO_E_REEMBOLSO`.
+
+### `acaoMarcarPago(dados): Promise<ResultadoPago>`
+
+Marca a parcela de um lançamento Externo como paga (ou desfaz) por
+[`marcarPago`](#marcarpagoid-versao-numero-pago-promiseresultadopago).
+
+- **Regra:** `dados` é `{ id, versao, numero, pago }`, com `numero` da parcela. Só revalida, e só
+  quando grava, `/despesas`, onde o selo aparece.
+- **Devolve à tela:** `ok` (com a `versao` nova), `CONFLITO` ou `NAO_E_EXTERNA`.
 
 ### `acaoRestaurarLancamento(id, versao): Promise<ResultadoGravacao>`
 
