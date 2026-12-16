@@ -941,6 +941,24 @@ decidia *A seção "A receber" não guarda data, e não atravessa meses*.
 Exigiria guardar a data do recebimento e carregar saldo entre competências, e o casal cobra olhando
 o mês.
 
+## A cobrança é copiada, com um total só e a data de cada compra
+
+**Onde:** `montarCobranca` em `src/domain/cobranca.ts`, e o botão *Copiar cobrança* de
+`secao-a-receber.tsx`.
+
+**Decisão do usuário, 2026-12-16.** Cada terceiro do *A receber* ganhou um botão que copia uma
+mensagem pronta para o WhatsApp. O formato foi desenhado com o usuário a partir de um rascunho:
+
+- **A data da compra em cada item, e o cabeçalho sem mês.** No cartão, a competência é o mês da
+  fatura: "dezembro" confundiria quem lembra da compra de 20 de novembro.
+- **Um total só**, sem separar o que a Nardy e o Nick pagaram. As alternativas eram o total
+  separado por quem pagou, ou um botão por pessoa; o casal preferiu acertar entre si.
+- **Sem chave Pix**: o fim é só *Obrigado!*. A chave teria de morar no banco, por pessoa, porque
+  o repositório é público.
+
+**Alternativa descartada:** abrir o WhatsApp com o texto já escrito, pelo link `wa.me`. O pedido
+era copiar, e o link depende do WhatsApp instalado ou logado no navegador.
+
 ## Terceiro obrigatório no reembolso
 
 **Decisão do usuário, 2026-12-09.** Com a marca *Alguém vai devolver* ligada, o painel e o

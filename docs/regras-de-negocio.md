@@ -437,6 +437,31 @@ foi, quanto, quem pagou, e um interruptor **Recebido**, **agrupados por terceiro
 - O cabeçalho mostra **quanto ainda está em aberto**, e o total do mês quando os dois diferem
 - Um parcelado aparece **uma vez por mês**, com o valor da parcela — o mesmo critério da grade
 
+**Copiar cobrança.** No cabeçalho de cada terceiro com algo em aberto, um botão copia uma
+mensagem pronta para colar no WhatsApp:
+
+```
+Oi, Fulana! Tudo bem?
+Segue o que ficou em aberto:
+
+• 20/11 · Cinema (parcela 2/3) — R$ 70,00
+• 03/12 · Presente de aniversário — R$ 150,00
+• 13/12 · Jantar (sua parte de R$ 300,00) — R$ 100,00
+
+*Total: R$ 320,00*
+
+Obrigado!
+```
+
+- Só os itens ainda em aberto, na ordem da lista; o total é o em aberto do grupo, entre
+  asteriscos, que o WhatsApp mostra em negrito.
+- Cada item tem a **data da compra**, e a mensagem não diz o mês: no cartão, o mês da competência
+  é o da fatura, e confundiria quem lembra da compra noutro mês.
+- `(parcela 2/3)` só em parcelado; `(sua parte de R$ X)` só em compra dividida, com X a parcela
+  inteira da compra.
+- **Um total só**, mesmo quando a Nardy pagou uns itens e o Nick outros: o casal acerta entre si.
+- O grupo *Sem terceiro* não tem botão. Copiar não grava nada e não marca nada como cobrado.
+
 Marcar passa pelo **lock otimista** como qualquer gravação de lançamento: são duas pessoas no
 mesmo mês. Marcar um lançamento que **não é** reembolso é recusado — criaria reembolso pela
 porta dos fundos, sem terceiro e sem ninguém ter pedido.

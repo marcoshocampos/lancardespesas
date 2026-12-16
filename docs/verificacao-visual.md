@@ -402,3 +402,22 @@ são olhadas, e as marcas de conferido ficam no navegador.
       até o **Desmarcar** e Enter desmarca, sem minimizar, e o
       foco volta ao nome da seção.
 - [ ] Clicar no subtotal de uma seção continua minimizando e abrindo.
+
+## Passo 19 — Mensagem de cobrança
+
+Feito **em produção (Vercel), depois do push que sobe os blocos A, B e C juntos**, num mês que
+tenha reembolso de terceiro. Nada aqui grava no banco: só se olha e se copia.
+
+- [ ] No **Resumo**, na seção *A receber de terceiros*, cada terceiro com algo em aberto mostra
+      o botão **Copiar cobrança** ao lado do valor em aberto. O grupo *Sem terceiro*, se
+      aparecer, não tem o botão.
+- [ ] Clique em **Copiar cobrança** de um terceiro: aparece o aviso *Cobrança de ‹nome›
+      copiada.*
+- [ ] Cole numa conversa do WhatsApp consigo mesmo (sem enviar a ninguém). A mensagem começa com
+      *Oi, ‹nome›! Tudo bem?*, lista cada item com a data da compra (`DD/MM`), e o total aparece
+      em **negrito**. Termina com *Obrigado!*.
+- [ ] Um item parcelado mostra *(parcela N/T)*; uma parte de compra dividida mostra *(sua parte
+      de R$ X)*, com X igual ao *parte de R$ X* da lista.
+- [ ] O total da mensagem é igual ao *em aberto* do cabeçalho do terceiro. Se o terceiro tiver
+      algum item já marcado como *Recebido*, esse item não está na mensagem.
+- [ ] Num terceiro com tudo recebido, se houver, o botão não aparece.
