@@ -136,7 +136,7 @@ export function GradeLancamentos({
     [valorDasMinimizadas],
   );
   const [destaqueDispensado, setDestaqueDispensado] = useState<string | null>(null);
-  const { conferidos, alternar: alternarConferido } = useConferidos(competencia);
+  const { conferidos, alternar: alternarConferido, desmarcar: desmarcarSecao } = useConferidos(competencia);
 
   const abrirCriacao = () => setEstado({ modo: 'criar' });
 
@@ -210,6 +210,7 @@ export function GradeLancamentos({
                 destaque={destaque}
                 conferidos={conferidos}
                 onAlternarConferido={alternarConferido}
+                onDesmarcar={desmarcarSecao}
                 minimizada={estaMinimizada(secao.chave)}
                 onAlternarMinimizada={() => alternarSecao(secao.chave)}
                 onEditar={(linha) => setEstado({ modo: 'editar', linha })}

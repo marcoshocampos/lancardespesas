@@ -462,6 +462,12 @@ Cadastradas uma vez em **Recorrentes**, na barra lateral, viram lançamento a ca
 **quando alguém pede**. Exemplos: assinatura de nuvem, seguro anual parcelado pela seguradora,
 mensalidade.
 
+Na tela **Recorrentes**, a lista é separada em seções por pessoa e uma do Conjunto, na ordem das
+seções do Despesas. O cabeçalho de cada seção mostra quantas recorrentes **ativas** a pessoa tem e
+o total delas por mês — inclusive a que só começa num mês adiante, porque o número é o fixo
+cadastrado, e não o de um mês. A desativada continua na seção do dono, no fim e apagada, fora da
+contagem e do total. As seções não minimizam.
+
 ### Nada nasce sozinho
 
 Ao abrir o Despesas num mês que tem recorrentes ainda não lançadas, aparece uma faixa com a
@@ -638,7 +644,11 @@ o extrato. É **só visual**:
   linha no lugar regera as parcelas com ids novos. Uma edição que divide a compra cria
   lançamento novo para o pedaço editado, e a marca daquele pedaço se perde; desmarcado é o
   estado seguro.
-- Desmarcar é clicar de novo. **Não há "limpar tudo".**
+- Desmarcar uma linha é clicar de novo. **Desmarcar uma seção inteira** é o botão
+  *Desmarcar (N)* do cabeçalho dela, que aparece quando N linhas da seção estão marcadas.
+- O botão desmarca **só as linhas que a seção mostra**: com o filtro no C6, as marcas da Externa
+  continuam. Não mexe em outra seção nem em outro mês, e funciona com a seção minimizada.
+- **Desmarca na hora**, sem confirmação e sem desfazer. Decisão do usuário.
 - Navegador que recusa armazenamento (janela anônima, cota cheia): as marcas valem enquanto a
   página estiver aberta e somem ao recarregar, sem erro.
 
@@ -646,8 +656,8 @@ o extrato. É **só visual**:
 
 ## 15. Seções da grade e terceiro na linha
 
-Cada seção do Despesas (Nardy, Nick e Conjunto) tem uma seta ao lado do nome, e o cabeçalho
-inteiro é o botão que minimiza ou abre.
+Cada seção do Despesas (Nardy, Nick e Conjunto) tem uma seta ao lado do nome, e clicar em qualquer
+ponto do cabeçalho minimiza ou abre — menos no botão Desmarcar (seção 14).
 
 - **Minimizada, o cabeçalho fica**, com a faixa de cor, o nome, a contagem e o subtotal. Somem
   só as linhas.

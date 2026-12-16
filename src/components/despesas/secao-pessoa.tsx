@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ChevronDown, Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { FaixaCor } from '@/components/ui/faixa-cor';
 import type { Grupo } from '@/domain/agrupamento';
 import { formatarBRL } from '@/domain/money';
 import type { FaturaTravada } from '@/domain/trava';
@@ -28,6 +29,7 @@ type Props = {
   destaque?: string | undefined;
   conferidos: ReadonlySet<string>;
   onAlternarConferido: (chave: string) => void;
+  onDesmarcar: (chaves: readonly string[]) => void;
   minimizada: boolean;
   onAlternarMinimizada: () => void;
   onEditar: (linha: LinhaGrade) => void;
@@ -56,16 +58,6 @@ function AcoesLinha({ linha, competencia, travadas, onEditar }: AcoesLinhaProps)
       </Button>
       <DialogoExclusao linha={linha} competencia={competencia} travadas={travadas} />
     </div>
-  );
-}
-
-function FaixaCor({ cores }: { cores: readonly string[] }) {
-  return (
-    <span aria-hidden="true" className="flex h-5 w-1.5 shrink-0 overflow-hidden rounded-full">
-      {cores.map((cor, indice) => (
-        <span key={indice} className="flex-1" style={{ backgroundColor: cor }} />
-      ))}
-    </span>
   );
 }
 
@@ -172,37 +164,65 @@ export function SecaoPessoa({
   destaque,
   conferidos,
   onAlternarConferido,
+  onDesmarcar,
   minimizada,
   onAlternarMinimizada,
   onEditar,
 }: Props) {
+  const refMinimizar = useRef<HTMLButtonElement>(null);
   const vazia = grupo.quantidade === 0;
+  const marcadas = grupo.itens
+    .map((item) => chaveDoConferido(item.linha.lancamentoId, item.linha.numero, item.linha.parte))
+    .filter((chave) => conferidos.has(chave));
 
   return (
     <tbody className="border-b border-borda last:border-0">
       <tr className="bg-superficie-alta">
         <th scope="rowgroup" colSpan={colSpan} className="p-0 text-left align-middle font-normal">
-          <button
-            type="button"
+          {/* O clique de minimizar mora no div, e o Enter no botao sobe ate ele: botao dentro de botao nao vale. */}
+          <div
             onClick={onAlternarMinimizada}
-            aria-expanded={!minimizada}
-            className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left hover:bg-realce focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-acento"
+            className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 hover:bg-realce"
           >
-            <ChevronDown
-              aria-hidden="true"
-              className={`size-4 shrink-0 text-tinta-fraca transition-transform ${minimizada ? '-rotate-90' : ''}`}
-            />
-            <FaixaCor cores={cores} />
-            <span className="text-sm font-semibold text-tinta">{titulo}</span>
-            <span className={`text-xs ${vazia ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>
-              {grupo.quantidade} {grupo.quantidade === 1 ? 'lançamento' : 'lançamentos'}
-            </span>
+            <button
+              ref={refMinimizar}
+              type="button"
+              aria-expanded={!minimizada}
+              className="flex cursor-pointer items-center gap-3 rounded-campo text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+            >
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-4 shrink-0 text-tinta-fraca transition-transform ${minimizada ? '-rotate-90' : ''}`}
+              />
+              <FaixaCor cores={cores} />
+              <span className="text-sm font-semibold text-tinta">{titulo}</span>
+              <span className={`text-xs ${vazia ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>
+                {grupo.quantidade} {grupo.quantidade === 1 ? 'lançamento' : 'lançamentos'}
+              </span>
+            </button>
+            {marcadas.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="-my-0.5"
+                onClick={(evento) => {
+                  evento.stopPropagation();
+                  onDesmarcar(marcadas);
+                  // O botao some ao desmarcar tudo: sem isto o foco cai no body.
+                  refMinimizar.current?.focus();
+                }}
+                aria-label={`Desmarcar ${marcadas.length} ${marcadas.length === 1 ? 'conferido' : 'conferidos'} de ${titulo}`}
+              >
+                Desmarcar ({marcadas.length})
+              </Button>
+            )}
             <span
               className={`ml-auto text-sm font-semibold tabular-nums ${vazia ? 'text-tinta-apagada' : 'text-tinta'}`}
             >
               {formatarBRL(grupo.subtotalCentavos)}
             </span>
-          </button>
+          </div>
         </th>
       </tr>
       {!minimizada &&

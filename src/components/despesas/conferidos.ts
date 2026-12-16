@@ -34,6 +34,12 @@ export function alternarConferido(conferidos: ReadonlySet<string>, chave: string
   return novo;
 }
 
+export function desmarcarConferidos(conferidos: ReadonlySet<string>, chaves: readonly string[]): ReadonlySet<string> {
+  const novo = new Set(conferidos);
+  for (const chave of chaves) novo.delete(chave);
+  return novo;
+}
+
 export function serializarConferidos(conferidos: ReadonlySet<string>): string {
   return JSON.stringify([...conferidos].sort());
 }
@@ -73,6 +79,7 @@ function assinar(ouvinte: () => void): () => void {
 export function useConferidos(competencia: string): {
   conferidos: ReadonlySet<string>;
   alternar: (chave: string) => void;
+  desmarcar: (chaves: readonly string[]) => void;
 } {
   const chave = chaveDoArmazenamento(competencia);
   const texto = useSyncExternalStore(
@@ -85,5 +92,10 @@ export function useConferidos(competencia: string): {
     (marca: string) => gravar(chave, serializarConferidos(alternarConferido(lerConferidos(lerGravado(chave)), marca))),
     [chave],
   );
-  return { conferidos, alternar };
+  const desmarcar = useCallback(
+    (marcas: readonly string[]) =>
+      gravar(chave, serializarConferidos(desmarcarConferidos(lerConferidos(lerGravado(chave)), marcas))),
+    [chave],
+  );
+  return { conferidos, alternar, desmarcar };
 }

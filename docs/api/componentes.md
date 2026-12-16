@@ -56,10 +56,10 @@ O que a grade faz que a tela não mostra:
   assinantes, porque mudar `document.cookie` não dispara evento algum.
 - **Destaque vindo da busca.** Com `?destaque=<lancamentoId>`, a seção da linha destacada fica
   aberta enquanto o destaque estiver na URL, sem mexer no que está guardado. Trocar de mês solta
-  o destaque, e a seção volta ao guardado. Clicar na seta dessa seção dispensa o destaque
+  o destaque, e a seção volta ao guardado. Clicar no cabeçalho dessa seção dispensa o destaque
   (`destaqueDispensado`) e minimiza de verdade.
 - **Marca de conferido.** Lida por `useConferidos` ([abaixo](#despesasconferidosts)) e repassada
-  às seções. É só visual.
+  às seções, com o `alternar` de cada linha e o `desmarcar` do cabeçalho. É só visual.
 
 Conversa com `secao-pessoa.tsx`, `painel-lancamento.tsx`, `chips-conta.tsx` e
 `botao-flutuante-novo.tsx`. Os cabeçalhos da tabela estão em `CABECALHOS`, e `colSpan` das
@@ -75,11 +75,19 @@ todos os grupos de uma vez.
 Props em `Props`: `titulo`, `cores` (uma cor pinta a faixa inteira; duas a bipartem, o caso do
 Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela original),
 `colSpan`, `competencia`, `travadas`, `categorias`, `destaque`, `conferidos`,
-`onAlternarConferido`, `minimizada`, `onAlternarMinimizada` e `onEditar`. Tipos:
+`onAlternarConferido`, `onDesmarcar`, `minimizada`, `onAlternarMinimizada` e `onEditar`. Tipos:
 `ItemDeGrupo`.
 
-- **O cabeçalho inteiro é o botão**, e não só a seta, que é pequena. `aria-expanded` diz ao
-  leitor de tela se as linhas estão à vista. Minimizada, o cabeçalho fica e as linhas somem.
+- **Clicar em qualquer ponto do cabeçalho minimiza**, e não só na seta, que é pequena. O clique
+  mora no contêiner; o botão de minimizar, com `aria-expanded`, não tem tratador próprio, e o
+  Enter e o Espaço nele sobem até o contêiner. É assim porque o cabeçalho tem um segundo botão,
+  o *Desmarcar*, e botão dentro de botão não é HTML válido. Minimizada, o cabeçalho fica e as
+  linhas somem.
+- **Desmarcar (N).** Aparece quando N linhas da seção estão marcadas, e passa as chaves delas a
+  `onDesmarcar`. São só as linhas que a seção mostra: com filtro de conta, as marcas de outra
+  conta ficam. Funciona com a seção minimizada, interrompe a propagação do clique (senão também
+  minimizaria) e não pede confirmação, por decisão do usuário. Depois de desmarcar, o foco vai
+  para o botão de minimizar da seção: o Desmarcar some, e sem isso o foco cairia no `body`.
 - **Editar e excluir só aparecem sob o cursor**, por `opacity-0` e não por `hidden`: `hidden`
   tiraria os botões do fluxo de foco. O `focus-within` no próprio wrapper cobre o Tab chegando
   a qualquer um dos dois, sem depender do mouse. A mensagem de erro da exclusão mora dentro do
@@ -369,17 +377,25 @@ vazia.
 
 Marca o que não estava marcado e desmarca o que estava, sem mudar a lista recebida.
 
+### `desmarcarConferidos(conferidos, chaves): ReadonlySet<string>`
+
+Tira de uma vez as marcas das chaves dadas, sem mudar a lista recebida. Chave que não estava
+marcada é ignorada. É o *Desmarcar (N)* do cabeçalho de cada seção, que passa as chaves das
+linhas que a seção mostra.
+
 ### `serializarConferidos(conferidos): string`
 
 Em ordem, para o mesmo conjunto gravar sempre o mesmo texto.
 
-### `useConferidos(competencia): { conferidos, alternar }`
+### `useConferidos(competencia): { conferidos, alternar, desmarcar }`
 
 As marcas de conferido do mês. Usa `useSyncExternalStore`, e não `useState` com `useEffect`: o
 servidor não conhece o `localStorage`, então `getServerSnapshot` devolve `null` (nenhuma marca),
 o React hidrata com isso e troca pelas marcas de verdade logo depois. Ler o `localStorage` na
 renderização faria o HTML divergir do servidor, e `setState` dentro de efeito é recusado pelo
 lint. É a armadilha 26 de [`arquitetura.md`](../arquitetura.md#armadilhas-que-já-morderam).
+`alternar` e `desmarcar` leem o que está gravado na hora do clique, e não o `conferidos` do
+render: uma marca feita em outra aba nesse meio-tempo não se perde.
 
 Se o navegador recusa o armazenamento (janela anônima, cota cheia), as marcas ficam numa
 memória do módulo e duram enquanto a página estiver aberta. O evento `storage` só dispara nas
@@ -1062,7 +1078,7 @@ série única, então sem legenda: o título já diz o que a barra é.
 
 Componente de cliente. As despesas que se repetem todo mês (assinatura, seguro, mensalidade):
 a lista, o botão *Nova recorrente* e o formulário. Recebe `recorrentes`, `contas`, `categorias`
-e `membros` (só as opções que se **oferecem** para recorrente nova: contas ativas e categorias
+e `membros` (id, nome e cor, para a faixa; só as opções que se **oferecem** para recorrente nova: contas ativas e categorias
 não arquivadas), e `competenciaPadrao`, o mês corrente no fuso de casa, vindo do servidor, como
 padrão do "a partir de". Chama `acaoCriarRecorrente` e `acaoEditarRecorrente`
 ([`actions/recorrente.ts`](servidor.md#actionsrecorrentets)).
@@ -1073,6 +1089,15 @@ O subtítulo da página `/recorrentes` diz isso em voz alta, porque "cadastrei e
 seria a primeira dúvida de quem usa. A lista não tem título próprio: ela é a página inteira, e
 o `h1` da página já diz *Recorrentes*. O estado `aberto` é `null` (fechado), `'nova'` (criando)
 ou o id de quem está sendo editada.
+
+**Uma seção por pessoa e uma do Conjunto**, na ordem e com as chaves das seções do Despesas (o
+id do membro, ou `CHAVE_CONJUNTO`). As três aparecem sempre, mesmo vazias; a exceção é não haver
+recorrente nenhuma, que mostra só *Nenhuma recorrente cadastrada*. O cabeçalho tem a
+`FaixaCor`, o nome, *N ativas* e o total por mês das ativas — inclusive a que só começa num mês
+adiante: é o fixo cadastrado, e não o de um mês. A desativada fica na seção do dono, no fim, fora
+da contagem e do total. O `agrupar` roda duas vezes com a mesma ordem: com todas, para a lista;
+só com as ativas, para o cabeçalho. As seções não minimizam (decisão do usuário: a lista é curta).
+A linha não repete o dono: a seção já diz de quem é.
 
 - **Um formulário só, nos dois modos.** Ao contrário das contas, criar e editar têm exatamente
   os mesmos campos; a única diferença é o interruptor *Ativa*, que só faz sentido em quem já

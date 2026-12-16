@@ -2,8 +2,10 @@
 
 import { useState, useTransition, type FormEvent } from 'react';
 import { Pencil, Plus } from 'lucide-react';
+import { CHAVE_CONJUNTO } from '@/components/despesas/secoes-minimizadas';
 import { Button } from '@/components/ui/button';
 import { CampoValor } from '@/components/ui/campo-valor';
+import { FaixaCor } from '@/components/ui/faixa-cor';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -14,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { agrupar, type Grupo } from '@/domain/agrupamento';
 import { formatarCompetencia } from '@/domain/competencia';
 import { formatarBRL, reaisParaCentavos } from '@/domain/money';
 import { acaoCriarRecorrente, acaoEditarRecorrente } from '@/server/actions/recorrente';
@@ -35,12 +38,13 @@ type Recorrente = {
 };
 
 type Opcao = { id: string; nome: string };
+type Membro = { id: string; nome: string; cor: string };
 
 type Props = {
   recorrentes: Recorrente[];
   contas: Opcao[];
   categorias: Opcao[];
-  membros: Opcao[];
+  membros: Membro[];
   competenciaPadrao: string;
 };
 
@@ -268,8 +272,6 @@ function FormularioRecorrente({
 }
 
 function LinhaRecorrente({ recorrente, onEditar }: { recorrente: Recorrente; onEditar: () => void }) {
-  const dono = recorrente.escopo === 'CONJUNTO' ? 'Conjunto' : (recorrente.membro?.nome ?? 'sem pessoa');
-
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="min-w-0 flex-1">
@@ -278,7 +280,7 @@ function LinhaRecorrente({ recorrente, onEditar }: { recorrente: Recorrente; onE
           {!recorrente.ativa && <span className="ml-2 text-xs">(desativada)</span>}
         </p>
         <p className="mt-0.5 text-xs text-tinta-fraca">
-          {dono} · {recorrente.categoria.nome} · {recorrente.conta.nome} · dia {recorrente.diaDoMes} ·
+          {recorrente.categoria.nome} · {recorrente.conta.nome} · dia {recorrente.diaDoMes} ·
           desde {formatarCompetencia(recorrente.competenciaInicio)}
         </p>
       </div>
@@ -301,15 +303,92 @@ function LinhaRecorrente({ recorrente, onEditar }: { recorrente: Recorrente; onE
   );
 }
 
+type Secao = { chave: string; titulo: string; cores: string[] };
+
+type ItemDaSecao = { chave: string; valorCentavos: number; recorrente: Recorrente };
+
+function chaveDaRecorrente(recorrente: Recorrente): string {
+  return recorrente.escopo === 'CONJUNTO' ? CHAVE_CONJUNTO : (recorrente.membroId ?? CHAVE_CONJUNTO);
+}
+
+function paraAgrupar(recorrentes: readonly Recorrente[]): ItemDaSecao[] {
+  return recorrentes.map((recorrente) => ({
+    chave: chaveDaRecorrente(recorrente),
+    valorCentavos: recorrente.valorCentavos,
+    recorrente,
+  }));
+}
+
+function rotuloAtivas(quantidade: number): string {
+  return `${quantidade} ${quantidade === 1 ? 'ativa' : 'ativas'}`;
+}
+
+type SecaoRecorrentesProps = {
+  secao: Secao;
+  todas: Grupo<ItemDaSecao>;
+  ativas: Grupo<ItemDaSecao>;
+  aberto: string | null;
+  onAbrir: (id: string) => void;
+  onFechar: () => void;
+  comuns: Omit<Props, 'recorrentes'>;
+};
+
+function SecaoRecorrentes({ secao, todas, ativas, aberto, onAbrir, onFechar, comuns }: SecaoRecorrentesProps) {
+  const idTitulo = `recorrentes-de-${secao.chave}`;
+  const vazia = ativas.quantidade === 0;
+
+  return (
+    <section aria-labelledby={idTitulo}>
+      <div className="flex items-center gap-3 bg-superficie-alta px-5 py-2">
+        <FaixaCor cores={secao.cores} />
+        <h2 id={idTitulo} className="text-sm font-semibold text-tinta">
+          {secao.titulo}
+        </h2>
+        <span className={`text-xs ${vazia ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>
+          {rotuloAtivas(ativas.quantidade)}
+        </span>
+        <span
+          className={`ml-auto text-sm font-semibold tabular-nums ${vazia ? 'text-tinta-apagada' : 'text-tinta'}`}
+        >
+          {formatarBRL(ativas.subtotalCentavos)}
+        </span>
+      </div>
+
+      {todas.itens.length > 0 && (
+        <ul className="divide-y divide-borda-suave border-t border-borda-suave">
+          {todas.itens.map(({ recorrente }) => (
+            <li key={recorrente.id} className="px-5 py-3">
+              {aberto === recorrente.id ? (
+                <FormularioRecorrente recorrente={recorrente} onFechar={onFechar} {...comuns} />
+              ) : (
+                <LinhaRecorrente recorrente={recorrente} onEditar={() => onAbrir(recorrente.id)} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function ListaRecorrentes({ recorrentes, contas, categorias, membros, competenciaPadrao }: Props) {
   const [aberto, setAberto] = useState<string | null>(null);
   const fechar = () => setAberto(null);
   const comuns = { contas, categorias, membros, competenciaPadrao };
 
+  const secoes: Secao[] = [
+    ...membros.map((membro) => ({ chave: membro.id, titulo: membro.nome, cores: [membro.cor] })),
+    { chave: CHAVE_CONJUNTO, titulo: 'Conjunto', cores: membros.map((m) => m.cor) },
+  ];
+  const ordem = secoes.map((secao) => secao.chave);
+  // A lista mostra as desativadas, mas o cabecalho conta e soma so as ativas: por isso duas passadas.
+  const todas = agrupar(paraAgrupar(recorrentes), ordem);
+  const ativas = agrupar(paraAgrupar(recorrentes.filter((r) => r.ativa)), ordem);
+
   return (
     <section
       aria-label="Recorrentes cadastradas"
-      className="rounded-caixa border border-borda bg-superficie"
+      className="overflow-hidden rounded-caixa border border-borda bg-superficie"
     >
       <div className="border-b border-borda px-5 py-4">
         <div>
@@ -327,17 +406,28 @@ export function ListaRecorrentes({ recorrentes, contas, categorias, membros, com
       {recorrentes.length === 0 ? (
         <p className="px-5 py-4 text-sm text-tinta-fraca">Nenhuma recorrente cadastrada.</p>
       ) : (
-        <ul className="divide-y divide-borda-suave">
-          {recorrentes.map((r) => (
-            <li key={r.id} className="px-5 py-3">
-              {aberto === r.id ? (
-                <FormularioRecorrente recorrente={r} onFechar={fechar} {...comuns} />
-              ) : (
-                <LinhaRecorrente recorrente={r} onEditar={() => setAberto(r.id)} />
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="divide-y divide-borda">
+          {secoes.map((secao, indice) => {
+            const grupoTodas = todas[indice];
+            const grupoAtivas = ativas[indice];
+            if (!grupoTodas || !grupoAtivas) {
+              throw new Error(`Falha interna: grupo ausente para a secao ${secao.chave}`);
+            }
+
+            return (
+              <SecaoRecorrentes
+                key={secao.chave}
+                secao={secao}
+                todas={grupoTodas}
+                ativas={grupoAtivas}
+                aberto={aberto}
+                onAbrir={setAberto}
+                onFechar={fechar}
+                comuns={comuns}
+              />
+            );
+          })}
+        </div>
       )}
     </section>
   );
