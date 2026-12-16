@@ -5,8 +5,9 @@ inclusive uma sessão nova de agente, que não tem memória da conversa anterior
 
 ## Onde estamos
 
-**Em 2026-12-13 o bloco 3 (compra dividida) entrou na `main`; falta o usuário conferi-lo na tela,
-no Passo 17 de [`verificacao-visual.md`](verificacao-visual.md).**
+**Em 2026-12-13 o bloco 3 (compra dividida) entrou na `main` e foi publicado, e em 2026-12-15 o
+usuário o conferiu na tela, no Passo 17 de [`verificacao-visual.md`](verificacao-visual.md).**
+Falta só a segunda migration, a que apaga `devedorNome`.
 Uma compra pode ser dividida em partes, cada uma com o seu destino (Nardy, Nick, Conjunto ou um
 terceiro) e o seu valor; a grade mostra uma linha por parte, o Resumo e os gráficos contam cada
 parte no seu lugar, e o *A receber* marca o devolvido por parte. A migration
