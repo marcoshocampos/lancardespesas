@@ -54,16 +54,25 @@ O que a grade faz que a tela não mostra:
   `gravarSecoesMinimizadas`: um ano de validade, `SameSite=Lax`, sem `Secure` (em `localhost` o
   navegador descartaria o cookie, e ele não é segredo), e vazio apaga. Quem grava avisa os
   assinantes, porque mudar `document.cookie` não dispara evento algum.
+- **Modo conferência, no mesmo arranjo.** O botão da barra, entre os chips e o *Novo
+  lançamento*, liga e desliga o modo ([`modo-conferencia.ts`](#despesasmodo-conferenciats)).
+  O cliente lê o cookie na hora por `useSyncExternalStore`, e a prop `modoConferenciaInicial`,
+  que a página leu, é só o snapshot do servidor. `gravarModoConferencia` grava `1` por um ano,
+  com `SameSite=Lax` e sem `Secure`, apaga ao sair, e avisa os mesmos assinantes das seções.
+  É um botão só que troca o texto (*Modo conferência*, *Sair do modo conferência*), sem
+  `aria-pressed`, e fica fora do conteúdo da grade, então aparece também no estado vazio.
 - **Destaque vindo da busca.** Com `?destaque=<lancamentoId>`, a seção da linha destacada fica
   aberta enquanto o destaque estiver na URL, sem mexer no que está guardado. Trocar de mês solta
   o destaque, e a seção volta ao guardado. Clicar no cabeçalho dessa seção dispensa o destaque
   (`destaqueDispensado`) e minimiza de verdade.
 - **Marca de conferido.** Lida por `useConferidos` ([abaixo](#despesasconferidosts)) e repassada
-  às seções, com o `alternar` de cada linha e o `desmarcar` do cabeçalho. É só visual.
+  às seções, com o `alternar` de cada linha e o `desmarcar` do cabeçalho. É só visual. Só no modo
+  conferência: fora dele a grade não mostra caixinha, riscado nem *Desmarcar*, e as marcas
+  guardadas não mudam.
 
 Conversa com `secao-pessoa.tsx`, `painel-lancamento.tsx`, `chips-conta.tsx` e
-`botao-flutuante-novo.tsx`. Os cabeçalhos da tabela estão em `CABECALHOS`, e `colSpan` das
-seções vem do tamanho dessa lista.
+`botao-flutuante-novo.tsx`. Os cabeçalhos da tabela estão em `CABECALHOS`. Fora do
+modo conferência sai *Conferido*, e o `colSpan` das seções vem do tamanho da lista que sobra.
 
 ## despesas/secao-pessoa.tsx
 
@@ -74,7 +83,7 @@ todos os grupos de uma vez.
 
 Props em `Props`: `titulo`, `cores` (uma cor pinta a faixa inteira; duas a bipartem, o caso do
 Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela original),
-`colSpan`, `competencia`, `travadas`, `categorias`, `destaque`, `conferidos`,
+`colSpan`, `competencia`, `travadas`, `categorias`, `destaque`, `modoConferencia`, `conferidos`,
 `onAlternarConferido`, `onDesmarcar`, `minimizada`, `onAlternarMinimizada` e `onEditar`. Tipos:
 `ItemDeGrupo`.
 
@@ -83,7 +92,7 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   Enter e o Espaço nele sobem até o contêiner. É assim porque o cabeçalho tem um segundo botão,
   o *Desmarcar*, e botão dentro de botão não é HTML válido. Minimizada, o cabeçalho fica e as
   linhas somem.
-- **Desmarcar (N).** Aparece quando N linhas da seção estão marcadas, e passa as chaves delas a
+- **Desmarcar (N).** Aparece quando N linhas da seção estão marcadas, só no modo conferência, e passa as chaves delas a
   `onDesmarcar`. São só as linhas que a seção mostra: com filtro de conta, as marcas de outra
   conta ficam. Funciona com a seção minimizada, interrompe a propagação do clique (senão também
   minimizaria) e não pede confirmação, por decisão do usuário. Depois de desmarcar, o foco vai
@@ -98,10 +107,13 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
 - **Linha destacada.** Quem chega da busca (`?destaque=`) precisa achar a linha sem procurar:
   ao abrir, ela rola até o centro da janela (`block: 'center'`), e o realce fica enquanto o
   destaque estiver na URL. Trocar de mês pelas setas o solta, porque a faixa monta os links só
-  com competência e conta. A barra de acento fica na primeira célula e não numa borda do `tr`,
+  com competência e conta. A barra de acento fica na primeira célula visível — a da caixinha no modo
+  conferência, a da data fora dele — e não numa borda do `tr`,
   porque borda e sombra em linha de tabela não desenham igual em todo navegador.
 - **Conferida.** Marca visual guardada no navegador: apaga a linha e risca a descrição e o
-  valor. A chave é `chaveDoConferido(lancamentoId, numero)`.
+  valor. A chave é `chaveDoConferido(lancamentoId, numero)`. **Só no modo conferência**
+  (`modoConferencia`): fora dele não há a célula da caixinha, e a linha chega com `conferida`
+  falso, sem apagado nem riscado.
 - Linha de parte mostra a marca *parte de R$ X*, com a parcela inteira, e abre a compra inteira
   no painel.
 

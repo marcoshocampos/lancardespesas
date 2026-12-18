@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Plus } from 'lucide-react';
+import { ListChecks, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { agrupar } from '@/domain/agrupamento';
@@ -11,6 +11,7 @@ import type { LinhaGrade } from '@/server/repositorios/resumo';
 import { BotaoFlutuanteNovo, ID_BOTAO_FLUTUANTE } from './botao-flutuante-novo';
 import { ChipsConta } from './chips-conta';
 import { useConferidos } from './conferidos';
+import { COOKIE_MODO_CONFERENCIA, MODO_CONFERENCIA_LIGADO, lerModoConferencia } from './modo-conferencia';
 import { ID_BOTAO_NOVO_LANCAMENTO, PainelLancamento, type ModoPainel } from './painel-lancamento';
 import { SecaoPessoa } from './secao-pessoa';
 import {
@@ -47,6 +48,7 @@ type Props = {
   destaque?: string | undefined;
   hoje: string;
   minimizadasIniciais: string[];
+  modoConferenciaInicial: boolean;
 };
 
 const CABECALHOS = ['Conferido', 'Data da compra', 'Descrição', 'Categoria', 'Parc.', 'Valor', 'Ações'];
@@ -71,6 +73,18 @@ function gravarSecoesMinimizadas(chaves: ReadonlySet<string>): void {
     valor === ''
       ? `${COOKIE_SECOES_MINIMIZADAS}=; path=/; max-age=0; SameSite=Lax`
       : `${COOKIE_SECOES_MINIMIZADAS}=${valor}; path=/; max-age=31536000; SameSite=Lax`;
+  for (const aoMudar of assinantes) aoMudar();
+}
+
+function lerModoCru(): string {
+  return valorDoCookie(document.cookie, COOKIE_MODO_CONFERENCIA);
+}
+
+function gravarModoConferencia(ligado: boolean): void {
+  // Sem Secure de proposito: em localhost o navegador descartaria o cookie.
+  document.cookie = ligado
+    ? `${COOKIE_MODO_CONFERENCIA}=${MODO_CONFERENCIA_LIGADO}; path=/; max-age=31536000; SameSite=Lax`
+    : `${COOKIE_MODO_CONFERENCIA}=; path=/; max-age=0; SameSite=Lax`;
   for (const aoMudar of assinantes) aoMudar();
 }
 
@@ -125,6 +139,7 @@ export function GradeLancamentos({
   destaque,
   hoje,
   minimizadasIniciais,
+  modoConferenciaInicial,
 }: Props) {
   const [estado, setEstado] = useState<ModoPainel | null>(null);
   // Nada de estado nascido da prop: no Voltar/Avancar ela chega com o cookie de antes dos cliques.
@@ -135,6 +150,10 @@ export function GradeLancamentos({
     () => new Set(lerSecoesMinimizadas(valorDasMinimizadas)),
     [valorDasMinimizadas],
   );
+  const valorDoModo = useSyncExternalStore(assinar, lerModoCru, () =>
+    modoConferenciaInicial ? MODO_CONFERENCIA_LIGADO : '',
+  );
+  const modoConferencia = lerModoConferencia(valorDoModo);
   const [destaqueDispensado, setDestaqueDispensado] = useState<string | null>(null);
   const { conferidos, alternar: alternarConferido, desmarcar: desmarcarSecao } = useConferidos(competencia);
 
@@ -176,12 +195,14 @@ export function GradeLancamentos({
       gravarSecoesMinimizadas(proximas);
     };
 
+    const cabecalhos = modoConferencia ? CABECALHOS : CABECALHOS.filter((c) => c !== 'Conferido');
+
     return (
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums">
           <thead>
             <tr className="border-b border-borda bg-superficie-alta text-xs uppercase tracking-wide text-tinta-fraca">
-              {CABECALHOS.map((c) => (
+              {cabecalhos.map((c) => (
                 <th
                   key={c}
                   className={`whitespace-nowrap px-3 py-2 font-medium ${c === 'Valor' || c === 'Ações' ? 'text-right' : 'text-left'} ${c === 'Conferido' ? 'w-8 pr-0' : ''}`}
@@ -203,11 +224,12 @@ export function GradeLancamentos({
                 titulo={secao.titulo}
                 cores={secao.cores}
                 grupo={grupo}
-                colSpan={CABECALHOS.length}
+                colSpan={cabecalhos.length}
                 competencia={competencia}
                 travadas={travadas}
                 categorias={categorias}
                 destaque={destaque}
+                modoConferencia={modoConferencia}
                 conferidos={conferidos}
                 onAlternarConferido={alternarConferido}
                 onDesmarcar={desmarcarSecao}
@@ -231,10 +253,23 @@ export function GradeLancamentos({
           contas={contasDoMes}
           contaSelecionada={contaSelecionada}
         />
-        <Button id={ID_BOTAO_NOVO_LANCAMENTO} type="button" onClick={abrirCriacao}>
-          <Plus aria-hidden="true" />
-          Novo lançamento
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => gravarModoConferencia(!modoConferencia)}
+            className={
+              modoConferencia ? 'border-acento bg-acento/10 text-acento hover:bg-acento/15 hover:text-acento' : ''
+            }
+          >
+            {modoConferencia ? <X aria-hidden="true" /> : <ListChecks aria-hidden="true" />}
+            {modoConferencia ? 'Sair do modo conferência' : 'Modo conferência'}
+          </Button>
+          <Button id={ID_BOTAO_NOVO_LANCAMENTO} type="button" onClick={abrirCriacao}>
+            <Plus aria-hidden="true" />
+            Novo lançamento
+          </Button>
+        </div>
       </div>
 
       <div className="mt-4 overflow-hidden rounded-caixa border border-borda bg-superficie">{conteudo}</div>

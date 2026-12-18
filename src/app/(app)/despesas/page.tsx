@@ -5,6 +5,7 @@ import { FaixaRecorrentes } from '@/components/despesas/faixa-recorrentes';
 import { GradeLancamentos } from '@/components/despesas/grade-lancamentos';
 import { ResultadosBusca } from '@/components/despesas/resultados-busca';
 import { COOKIE_SECOES_MINIMIZADAS, lerSecoesMinimizadas } from '@/components/despesas/secoes-minimizadas';
+import { COOKIE_MODO_CONFERENCIA, lerModoConferencia } from '@/components/despesas/modo-conferencia';
 import { COLUNA_TOTAL, calcularResumo } from '@/domain/totais';
 import { prisma } from '@/server/db';
 import { buscarLancamentos } from '@/server/repositorios/busca';
@@ -19,7 +20,9 @@ type Props = {
 
 export default async function Despesas({ searchParams }: Props) {
   const { competencia = competenciaAtual(), conta, q, destaque } = await searchParams;
-  const minimizadas = lerSecoesMinimizadas((await cookies()).get(COOKIE_SECOES_MINIMIZADAS)?.value);
+  const cookieStore = await cookies();
+  const minimizadas = lerSecoesMinimizadas(cookieStore.get(COOKIE_SECOES_MINIMIZADAS)?.value);
+  const modoConferencia = lerModoConferencia(cookieStore.get(COOKIE_MODO_CONFERENCIA)?.value);
   const termo = q?.trim() ?? '';
   const buscando = termo !== '';
 
@@ -96,6 +99,7 @@ export default async function Despesas({ searchParams }: Props) {
             destaque={destaque}
             hoje={dataDeHoje()}
             minimizadasIniciais={minimizadas}
+            modoConferenciaInicial={modoConferencia}
           />
         </>
       )}
