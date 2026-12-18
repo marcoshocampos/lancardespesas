@@ -917,6 +917,29 @@ descartado.
 **Alternativa descartada:** `localStorage`, como a marca de conferido. Lá o custo é uma caixinha
 que tica meio segundo depois; aqui seria um salto de layout.
 
+## O modo conferência esconde a marca, e fica num cookie
+
+**Onde:** `src/components/despesas/modo-conferencia.ts`, lido por `despesas/page.tsx` e, no
+cliente, por `useSyncExternalStore` em `grade-lancamentos.tsx`, onde mora o botão.
+
+**Decisão do usuário, 2026-12-18.** A caixinha de conferido só serve enquanto se confere o
+extrato, e no resto do tempo é ruído na grade. Ela passa a aparecer só no **modo conferência**,
+ligado e desligado por um botão na barra do Despesas.
+
+**Fora do modo a grade fica limpa**: sem caixinha, sem o apagado e o riscado da linha conferida e
+sem *Desmarcar (N)*. As marcas continuam guardadas e voltam ao ligar o modo. **Alternativa
+descartada:** manter a linha riscada fora do modo. Ela ficaria marcada sem jeito de desmarcar ali,
+e o pedido era justamente a grade sem a conferência à vista.
+
+**O modo fica lembrado até alguém sair dele.** Recarregar a página, ir a outra tela, trocar de mês
+ou de filtro não o desliga. **Alternativa descartada:** começar sempre desligado, que perderia uma
+conferência longa a cada recarregar. Como as marcas, o modo é de cada navegador.
+
+**Cookie, e não `localStorage`**, como as seções minimizadas: com `localStorage`, quem estivesse no
+modo veria a grade nascer sem a coluna e a coluna entrar um instante depois, empurrando a tabela
+inteira. O valor é `1` com o modo ligado, e sair apaga o cookie; qualquer outro valor lê como
+desligado, o estado seguro.
+
 ## As recorrentes são separadas por pessoa, e as seções não minimizam
 
 **Onde:** `src/components/recorrentes/lista-recorrentes.tsx`.

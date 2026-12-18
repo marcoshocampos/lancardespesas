@@ -1,9 +1,18 @@
 # Estado do projeto
 
-Atualizado em 2026-12-16. Este arquivo responde "onde paramos" para quem chega agora —
+Atualizado em 2026-12-18. Este arquivo responde "onde paramos" para quem chega agora —
 inclusive uma sessão nova de agente, que não tem memória da conversa anterior.
 
 ## Onde estamos
+
+**Em 2026-12-18 o modo conferência ficou pronto na branch `modo-conferencia`, sem merge e sem
+push.** As caixinhas de conferido do Despesas ficam ocultas e só aparecem no modo conferência,
+ligado e desligado por um botão na barra da grade e lembrado num cookie. Fora do modo a grade
+fica limpa, sem riscado nem *Desmarcar*; as marcas continuam guardadas. Sem migration e sem
+mudança no banco. O desenho está em
+[`specs/2026-12-18-modo-conferencia-design.md`](specs/2026-12-18-modo-conferencia-design.md), e
+a conferência na tela, que é do usuário, no Passo 21 de [`verificacao-visual.md`](verificacao-visual.md).
+O próximo é o export do Despesas em PDF e Excel.
 
 **Em 2026-12-16 o bloco C da segunda lista de melhorias — pago em lançamento de conta Externa —
 entrou na `main` e foi publicado, com a migration `20261216120000_pago_da_parcela` aplicada em
@@ -13,8 +22,7 @@ está em
 [`specs/2026-12-16-pago-em-conta-externa-design.md`](specs/2026-12-16-pago-em-conta-externa-design.md).
 A consulta de conferência do corte bateu em produção: até `2026-11` só parcelas pagas, de
 `2026-12` em diante só a pagar, e nenhuma parcela de cartão marcada. A conferência na tela, que é
-do usuário, é o Passo 20 de [`verificacao-visual.md`](verificacao-visual.md). O próximo é o export
-do Despesas em PDF e Excel.
+do usuário, é o Passo 20 de [`verificacao-visual.md`](verificacao-visual.md).
 
 **Em 2026-12-16 o bloco B da segunda lista de melhorias — a mensagem de cobrança por terceiro —
 entrou na `main` e foi publicado, junto com o bloco A, num push só e sem migration.** O plano era
@@ -196,15 +204,15 @@ três viraram armadilha registrada em [`arquitetura.md`](arquitetura.md).
 
 ## O que já funciona
 
-**`npm test` hoje: 332 passando e 139 pulados.** Saída literal:
+**`npm test` hoje: 337 passando e 139 pulados.** Saída literal:
 
 ```
- Test Files  24 passed | 8 skipped (32)
-      Tests  332 passed | 139 skipped (471)
+ Test Files  25 passed | 8 skipped (33)
+      Tests  337 passed | 139 skipped (476)
 ```
 
-**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-16**: `471 passed
-(471)`, os 332 de cima mais os 139 de banco. A branch de teste do Neon estava vazia, como
+**A suíte de banco, `npm run test:banco`, foi observada passando em 2026-12-18**: `476 passed
+(476)`, os 337 de cima mais os 139 de banco. A branch de teste do Neon estava vazia, como
 a armadilha 19 de [`arquitetura.md`](arquitetura.md) exige.
 
 Os 139 pulados são **todos** os testes de banco, atrás de `TESTE_DESTRUTIVO=1`, em oito

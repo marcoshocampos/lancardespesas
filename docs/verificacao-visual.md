@@ -273,8 +273,9 @@ nunca uma linha real.
 - [ ] Na **recorrente**, o campo *Valor por mês* se digita do mesmo jeito, e o `-` **não faz
       nada**.
 - [ ] Na **conferência da fatura**, no Resumo, o valor do extrato se digita do mesmo jeito.
-- [ ] Marque a caixinha de uma parcela do lançamento de teste: a linha fica apagada, com a descrição e o valor
-      riscados, e o **subtotal da seção não muda**.
+- [ ] Ligue o **Modo conferência**, na barra do Despesas, e marque a caixinha de uma parcela do
+      lançamento de teste: a linha fica apagada, com a descrição e o valor riscados, e o
+      **subtotal da seção não muda**.
 - [ ] Recarregue a página: a marca **continua**.
 - [ ] Edite a descrição dele em
       **Todas**: a marca **continua**.
@@ -390,8 +391,9 @@ são olhadas, e as marcas de conferido ficam no navegador.
       nem no valor do cabeçalho.
 - [ ] Clique em **Editar** numa recorrente: o formulário abre no lugar dela, dentro da seção.
       Clique em **Cancelar** sem salvar.
-- [ ] No **Despesas**, com **Todos**, marque três linhas do Nick: duas do C6 e uma da Externa. O
-      cabeçalho do Nick mostra **Desmarcar (3)**, e o subtotal não sai do lugar.
+- [ ] No **Despesas**, ligue o **Modo conferência** e, com **Todos**, marque três linhas do Nick:
+      duas do C6 e uma da Externa. O cabeçalho do Nick mostra **Desmarcar (3)**, e o subtotal não
+      sai do lugar.
 - [ ] Clique no chip **C6**: o cabeçalho mostra **Desmarcar (2)**. Clique nele: as duas linhas
       do C6 ficam desmarcadas e o botão some. A seção **não** minimizou.
 - [ ] Volte para **Todos**: a linha da Externa continua marcada, e o botão mostra
@@ -440,5 +442,29 @@ testar.
 - [ ] Na mesma linha, *Marcar como a pagar* volta o selo.
 - [ ] Num parcelado Externo, marcar a parcela deste mês não marca a do mês seguinte.
 - [ ] Edite a descrição de uma linha *pago*: depois de salvar, continua *pago*.
-- [ ] A marca de conferido (a caixinha) continua funcionando à parte, e não muda o selo.
+- [ ] A marca de conferido (a caixinha, com o **Modo conferência** ligado) continua funcionando à
+      parte, e não muda o selo.
 - [ ] Nenhum total, subtotal ou número do Resumo muda ao marcar ou desmarcar.
+
+## Passo 21 — Modo conferência
+
+Feito **em produção (Vercel), depois do push**. Nada aqui grava no banco: o modo e as marcas
+ficam no navegador.
+
+- [ ] Abra o **Despesas**: a grade não tem a coluna das caixinhas, e na barra, entre os filtros
+      de conta e o *Novo lançamento*, há o botão **Modo conferência**.
+- [ ] Clique nele: a coluna das caixinhas aparece, e o botão passa a dizer **Sair do modo
+      conferência**, realçado na cor de acento.
+- [ ] Marque duas linhas de uma seção: elas ficam apagadas e riscadas, e o cabeçalho da seção
+      mostra *Desmarcar (2)*.
+- [ ] Recarregue a página: o modo continua ligado, a coluna já aparece com a tabela (sem entrar
+      depois e empurrar as outras), e as duas marcas continuam.
+- [ ] Troque de mês pelas setas e troque o filtro de conta: o modo continua ligado.
+- [ ] Clique em **Sair do modo conferência**: a coluna some, as duas linhas voltam ao normal,
+      sem riscado, e o *Desmarcar (2)* some.
+- [ ] Recarregue: o modo continua desligado. Ligue de novo: as duas marcas estão lá.
+- [ ] Busque um lançamento e clique no resultado: a linha destacada tem a barra de acento na
+      primeira célula, com o modo ligado e com o modo desligado.
+- [ ] Num mês sem lançamento, o botão continua na barra.
+- [ ] Nenhum total, subtotal ou número do Resumo muda ao ligar ou desligar o modo.
+- [ ] No fim, desmarque as duas linhas de teste e saia do modo, se quiser a grade limpa.
