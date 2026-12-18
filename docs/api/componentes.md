@@ -455,10 +455,32 @@ Um conjunto novo, com a seção minimizada ou aberta. Não altera o recebido.
 
 Em ordem, para o mesmo conjunto dar sempre o mesmo valor.
 
-### `valorDoCookie(cookies): string`
+### `valorDoCookie(cookies, nome): string`
 
-O valor cru do cookie das seções dentro de um `document.cookie` inteiro. Vazio quando ausente,
-o mesmo que o leitor trata como nenhuma seção.
+O valor cru do cookie `nome` dentro de um `document.cookie` inteiro. Vazio quando ausente, o que
+os dois leitores tratam como nada guardado. Serve às seções e ao modo conferência
+([abaixo](#despesasmodo-conferenciats)). O prefixo é o nome inteiro mais o `=`, então um nome não
+casa com outro que o contenha.
+
+## despesas/modo-conferencia.ts
+
+O modo conferência do Despesas, guardado num cookie: ligado, a grade mostra a caixinha de
+conferido, o riscado da linha conferida e o *Desmarcar (N)*; desligado, nada disso. Ver
+[o modo conferência](../decisoes.md#o-modo-conferência-esconde-a-marca-e-fica-num-cookie) e
+[a regra](../regras-de-negocio.md#14-marca-de-conferido).
+
+Cookie, e não `localStorage`, pelo mesmo motivo das seções minimizadas: o servidor lê o cookie,
+e a página já nasce com ou sem a coluna das caixinhas, sem a tabela mudar de largura depois de
+montar. O arquivo **não** tem `'use client'`, porque a página, que é componente de servidor, lê o
+mesmo nome que a grade grava.
+
+Constantes: `COOKIE_MODO_CONFERENCIA` (o nome do cookie) e `MODO_CONFERENCIA_LIGADO` (`'1'`, o
+único valor gravado; sair do modo apaga o cookie).
+
+### `lerModoConferencia(valor): boolean`
+
+Ligado só com `'1'`. Ausência, vazio e qualquer outro valor leem como desligado, o estado seguro:
+a grade como era antes de existir a marca.
 
 ## despesas/descricao-da-linha.ts
 

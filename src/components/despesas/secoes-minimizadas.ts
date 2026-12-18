@@ -32,8 +32,8 @@ export function serializarSecoesMinimizadas(chaves: Iterable<string>): string {
   return [...chaves].sort().join(SEPARADOR);
 }
 
-export function valorDoCookie(cookies: string): string {
-  const prefixo = `${COOKIE_SECOES_MINIMIZADAS}=`;
+export function valorDoCookie(cookies: string, nome: string): string {
+  const prefixo = `${nome}=`;
   const achado = cookies.split('; ').find((parte) => parte.startsWith(prefixo));
   return achado ? achado.slice(prefixo.length) : '';
 }

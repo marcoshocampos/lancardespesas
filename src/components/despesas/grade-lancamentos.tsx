@@ -60,8 +60,8 @@ function assinar(aoMudar: () => void): () => void {
   };
 }
 
-function lerCookieCru(): string {
-  return valorDoCookie(document.cookie);
+function lerMinimizadasCru(): string {
+  return valorDoCookie(document.cookie, COOKIE_SECOES_MINIMIZADAS);
 }
 
 function gravarSecoesMinimizadas(chaves: ReadonlySet<string>): void {
@@ -128,7 +128,7 @@ export function GradeLancamentos({
 }: Props) {
   const [estado, setEstado] = useState<ModoPainel | null>(null);
   // Nada de estado nascido da prop: no Voltar/Avancar ela chega com o cookie de antes dos cliques.
-  const valorDasMinimizadas = useSyncExternalStore(assinar, lerCookieCru, () =>
+  const valorDasMinimizadas = useSyncExternalStore(assinar, lerMinimizadasCru, () =>
     serializarSecoesMinimizadas(minimizadasIniciais),
   );
   const minimizadas = useMemo<ReadonlySet<string>>(
