@@ -34,8 +34,9 @@ Fica na barra do Despesas, entre os chips de conta e o *Novo lançamento*:
 - **É um botão só, que troca o texto.** Sem `aria-pressed`: o texto que muda já diz o que o
   clique vai fazer, e um botão de alternância com rótulo que muda confunde o leitor de tela. O
   foco fica no botão depois do clique.
-- **Aparece sempre**, inclusive no mês sem lançamento e com filtro de conta, para não sumir de
-  um mês para o outro.
+- **Aparece em todo mês e com qualquer filtro de conta**, inclusive no mês sem lançamento, para
+  não sumir de um mês para o outro. Na busca ele não aparece, como a grade: não há caixinha nos
+  resultados.
 
 ### 2.2 Fora do modo (o padrão)
 

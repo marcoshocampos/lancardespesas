@@ -194,7 +194,7 @@ function LinhaDaSecao({
   }, [destacada]);
 
   // Acento na primeira celula, e nao no tr: borda e sombra em linha de tabela variam entre navegadores.
-  const realce = destacada ? 'shadow-[inset_3px_0_0_var(--color-acento)]' : '';
+  const barraDoDestaque = destacada ? 'shadow-[inset_3px_0_0_var(--color-acento)]' : '';
 
   return (
     <tr
@@ -204,7 +204,7 @@ function LinhaDaSecao({
       className={`group border-b border-borda-suave last:border-0 hover:bg-realce ${destacada ? 'bg-acento/10' : ''}`}
     >
       {modoConferencia && (
-        <td className={`w-8 py-2 pl-3 pr-0 ${realce}`}>
+        <td className={`w-8 py-2 pl-3 pr-0 ${barraDoDestaque}`}>
           <input
             type="checkbox"
             checked={conferida}
@@ -215,7 +215,7 @@ function LinhaDaSecao({
         </td>
       )}
       <td
-        className={`px-3 py-2 ${modoConferencia ? '' : realce} ${esmaecida || conferida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}
+        className={`px-3 py-2 ${modoConferencia ? '' : barraDoDestaque} ${esmaecida || conferida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}
       >
         {linha.dataCompra.slice(8, 10)}/{linha.dataCompra.slice(5, 7)}
       </td>

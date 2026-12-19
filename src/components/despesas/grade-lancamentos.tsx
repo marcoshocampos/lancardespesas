@@ -246,14 +246,14 @@ export function GradeLancamentos({
 
   return (
     <>
-      <div className="mt-4 flex items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {/* Chips pela lista do mes, e nao pelas ativas: so assim se filtra uma conta aposentada. */}
         <ChipsConta
           competencia={competencia}
           contas={contasDoMes}
           contaSelecionada={contaSelecionada}
         />
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <Button
             type="button"
             variant="outline"

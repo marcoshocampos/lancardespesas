@@ -92,11 +92,12 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
   Enter e o Espaço nele sobem até o contêiner. É assim porque o cabeçalho tem um segundo botão,
   o *Desmarcar*, e botão dentro de botão não é HTML válido. Minimizada, o cabeçalho fica e as
   linhas somem.
-- **Desmarcar (N).** Aparece quando N linhas da seção estão marcadas, só no modo conferência, e passa as chaves delas a
-  `onDesmarcar`. São só as linhas que a seção mostra: com filtro de conta, as marcas de outra
-  conta ficam. Funciona com a seção minimizada, interrompe a propagação do clique (senão também
-  minimizaria) e não pede confirmação, por decisão do usuário. Depois de desmarcar, o foco vai
-  para o botão de minimizar da seção: o Desmarcar some, e sem isso o foco cairia no `body`.
+- **Desmarcar (N).** Aparece quando N linhas da seção estão marcadas, só no modo conferência, e
+  passa as chaves delas a `onDesmarcar`. São só as linhas que a seção mostra: com filtro de
+  conta, as marcas de outra conta ficam. Funciona com a seção minimizada, interrompe a
+  propagação do clique (senão também minimizaria) e não pede confirmação, por decisão do
+  usuário. Depois de desmarcar, o foco vai para o botão de minimizar da seção: o Desmarcar some,
+  e sem isso o foco cairia no `body`.
 - **O ⋯ só aparece sob o cursor**, por `opacity-0` e não por `hidden`: `hidden` tiraria o botão
   do fluxo de foco. O `focus-within` no próprio wrapper cobre o Tab chegando a ele, sem depender
   do mouse, e o menu aberto o mantém visível. A mensagem de erro da exclusão mora dentro do
@@ -107,11 +108,11 @@ Conjunto), `grupo` (`Grupo<ItemDeGrupo>`, a chave da seção mais a parcela orig
 - **Linha destacada.** Quem chega da busca (`?destaque=`) precisa achar a linha sem procurar:
   ao abrir, ela rola até o centro da janela (`block: 'center'`), e o realce fica enquanto o
   destaque estiver na URL. Trocar de mês pelas setas o solta, porque a faixa monta os links só
-  com competência e conta. A barra de acento fica na primeira célula visível — a da caixinha no modo
-  conferência, a da data fora dele — e não numa borda do `tr`,
-  porque borda e sombra em linha de tabela não desenham igual em todo navegador.
+  com competência e conta. A barra de acento fica na primeira célula visível — a da caixinha no
+  modo conferência, a da data fora dele — e não numa borda do `tr`, porque borda e sombra em
+  linha de tabela não desenham igual em todo navegador.
 - **Conferida.** Marca visual guardada no navegador: apaga a linha e risca a descrição e o
-  valor. A chave é `chaveDoConferido(lancamentoId, numero)`. **Só no modo conferência**
+  valor. A chave é `chaveDoConferido(lancamentoId, numero, parte)`. **Só no modo conferência**
   (`modoConferencia`): fora dele não há a célula da caixinha, e a linha chega com `conferida`
   falso, sem apagado nem riscado.
 - Linha de parte mostra a marca *parte de R$ X*, com a parcela inteira, e abre a compra inteira
