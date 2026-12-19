@@ -661,7 +661,7 @@ Sem parcela ativa, o resultado aparece sem link. O link vai sem filtro de conta.
 ## 14. Marca de conferido
 
 Cada linha da grade tem uma caixinha, para ir riscando o que já foi lançado enquanto se confere
-o extrato. É **só visual**:
+o extrato. **A caixinha só aparece no modo conferência** (abaixo). É **só visual**:
 
 - A linha marcada fica apagada, com a descrição e o valor riscados. As ações dela continuam
   funcionando.
@@ -681,6 +681,13 @@ o extrato. É **só visual**:
 - **Desmarca na hora**, sem confirmação e sem desfazer. Decisão do usuário.
 - Navegador que recusa armazenamento (janela anônima, cota cheia): as marcas valem enquanto a
   página estiver aberta e somem ao recarregar, sem erro.
+- **Modo conferência.** A caixinha, o apagado e o riscado da linha conferida e o
+  *Desmarcar (N)* só aparecem com o modo ligado, pelo botão *Modo conferência* da barra do
+  Despesas. Fora dele a grade não mostra marca nenhuma, mas as marcas continuam guardadas e
+  voltam ao ligar o modo.
+- Ligado, o botão diz *Sair do modo conferência*. O modo vale para todos os meses e filtros de
+  conta, e fica lembrado no navegador até alguém sair dele: recarregar a página ou voltar ao
+  Despesas depois não o desliga. Como as marcas, é de cada navegador.
 
 ---
 

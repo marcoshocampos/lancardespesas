@@ -36,6 +36,7 @@ type Props = {
   travadas: readonly FaturaTravada[];
   categorias: Categoria[];
   destaque?: string | undefined;
+  modoConferencia: boolean;
   conferidos: ReadonlySet<string>;
   onAlternarConferido: (chave: string) => void;
   onDesmarcar: (chaves: readonly string[]) => void;
@@ -139,6 +140,7 @@ type LinhaProps = {
   competencia: string;
   travadas: readonly FaturaTravada[];
   destacada: boolean;
+  modoConferencia: boolean;
   conferida: boolean;
   onAlternarConferido: () => void;
   onEditar: (linha: LinhaGrade) => void;
@@ -151,6 +153,7 @@ function LinhaDaSecao({
   competencia,
   travadas,
   destacada,
+  modoConferencia,
   conferida,
   onAlternarConferido,
   onEditar,
@@ -190,6 +193,9 @@ function LinhaDaSecao({
     if (destacada) ref.current?.scrollIntoView({ block: 'center' });
   }, [destacada]);
 
+  // Acento na primeira celula, e nao no tr: borda e sombra em linha de tabela variam entre navegadores.
+  const barraDoDestaque = destacada ? 'shadow-[inset_3px_0_0_var(--color-acento)]' : '';
+
   return (
     <tr
       ref={ref}
@@ -197,17 +203,20 @@ function LinhaDaSecao({
       data-conferida={conferida || undefined}
       className={`group border-b border-borda-suave last:border-0 hover:bg-realce ${destacada ? 'bg-acento/10' : ''}`}
     >
-      {/* Acento na primeira celula, e nao no tr: borda e sombra em linha de tabela variam entre navegadores. */}
-      <td className={`w-8 py-2 pl-3 pr-0 ${destacada ? 'shadow-[inset_3px_0_0_var(--color-acento)]' : ''}`}>
-        <input
-          type="checkbox"
-          checked={conferida}
-          onChange={onAlternarConferido}
-          aria-label={`Conferido: ${descricao}`}
-          className="size-4 cursor-pointer align-middle accent-acento"
-        />
-      </td>
-      <td className={`px-3 py-2 ${esmaecida || conferida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}>
+      {modoConferencia && (
+        <td className={`w-8 py-2 pl-3 pr-0 ${barraDoDestaque}`}>
+          <input
+            type="checkbox"
+            checked={conferida}
+            onChange={onAlternarConferido}
+            aria-label={`Conferido: ${descricao}`}
+            className="size-4 cursor-pointer align-middle accent-acento"
+          />
+        </td>
+      )}
+      <td
+        className={`px-3 py-2 ${modoConferencia ? '' : barraDoDestaque} ${esmaecida || conferida ? 'text-tinta-apagada' : 'text-tinta-fraca'}`}
+      >
         {linha.dataCompra.slice(8, 10)}/{linha.dataCompra.slice(5, 7)}
       </td>
       <td className="px-3 py-2">
@@ -275,6 +284,7 @@ export function SecaoPessoa({
   travadas,
   categorias,
   destaque,
+  modoConferencia,
   conferidos,
   onAlternarConferido,
   onDesmarcar,
@@ -284,9 +294,11 @@ export function SecaoPessoa({
 }: Props) {
   const refMinimizar = useRef<HTMLButtonElement>(null);
   const vazia = grupo.quantidade === 0;
-  const marcadas = grupo.itens
-    .map((item) => chaveDoConferido(item.linha.lancamentoId, item.linha.numero, item.linha.parte))
-    .filter((chave) => conferidos.has(chave));
+  const marcadas = modoConferencia
+    ? grupo.itens
+        .map((item) => chaveDoConferido(item.linha.lancamentoId, item.linha.numero, item.linha.parte))
+        .filter((chave) => conferidos.has(chave))
+    : [];
 
   return (
     <tbody className="border-b border-borda last:border-0">
@@ -354,7 +366,8 @@ export function SecaoPessoa({
               competencia={competencia}
               travadas={travadas}
               destacada={item.linha.lancamentoId === destaque}
-              conferida={conferidos.has(chaveConferido)}
+              modoConferencia={modoConferencia}
+              conferida={modoConferencia && conferidos.has(chaveConferido)}
               onAlternarConferido={() => onAlternarConferido(chaveConferido)}
               onEditar={onEditar}
             />

@@ -132,9 +132,13 @@ em [`servidor.md`](servidor.md).
   a página já chegar com as seções fechadas; vai à grade como `minimizadasIniciais`. O
   motivo está em [`decisoes.md`](../decisoes.md#as-seções-minimizadas-ficam-num-cookie-e-não-no-localstorage)
   e a grade explica o resto ([`componentes.md`](componentes.md#despesasgrade-lancamentostsx)).
+- **Modo conferência.** O cookie `COOKIE_MODO_CONFERENCIA` também é lido aqui, para a página
+  já nascer com ou sem a coluna das caixinhas; vai à grade como `modoConferenciaInicial`, que é
+  só o snapshot do servidor. O motivo está em
+  [`decisoes.md`](../decisoes.md#o-modo-conferência-esconde-a-marca-e-fica-num-cookie).
 - **Busca.** O termo vem aparado: só espaços é o mesmo que nenhum termo, e o Despesas continua
   sendo o mês. Com termo, a página mostra os resultados de **todos os meses** no lugar do mês,
-  sem recorrentes, sem chips e sem grade, e por isso não carrega as linhas da grade, as
+  sem recorrentes, sem chips, sem grade e sem o botão do modo conferência, e por isso não carrega as linhas da grade, as
   recorrentes pendentes, as travadas nem os terceiros (o painel não abre). A faixa de
   competência fica, porque é o caminho de volta ao mês e a competência de origem que o clique
   no resultado usa. As parcelas do mês ficam carregadas, porque alimentam a faixa de totais.

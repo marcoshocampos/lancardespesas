@@ -28,6 +28,7 @@ onde paramos, o que já funciona e qual é a próxima tarefa.
 | [`docs/specs/2026-12-16-recorrentes-por-pessoa-e-desmarcar-design.md`](docs/specs/2026-12-16-recorrentes-por-pessoa-e-desmarcar-design.md) | Design do bloco A da segunda lista: recorrentes por pessoa e desmarcar por seção |
 | [`docs/specs/2026-12-16-mensagem-de-cobranca-design.md`](docs/specs/2026-12-16-mensagem-de-cobranca-design.md) | Design do bloco B da segunda lista: a mensagem de cobrança por terceiro, copiada para o WhatsApp |
 | [`docs/specs/2026-12-16-pago-em-conta-externa-design.md`](docs/specs/2026-12-16-pago-em-conta-externa-design.md) | Design do bloco C da segunda lista: o pago por parcela na conta Externa, a migration que marca o passado e o menu ⋯ da linha |
+| [`docs/specs/2026-12-18-modo-conferencia-design.md`](docs/specs/2026-12-18-modo-conferencia-design.md) | Design do modo conferência: as caixinhas de conferido só aparecem no modo, ligado por um botão e lembrado num cookie |
 | [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md) | Comportamento detalhado e casos de borda |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Onde cada coisa mora no código, camada por camada, e as armadilhas já conhecidas |
 | [`docs/api/`](docs/api/README.md) | O contrato e o porquê de cada export, um arquivo por camada |
@@ -99,7 +100,7 @@ Quebrar qualquer um destes é bug, não escolha de estilo.
 - **Commits** em português, no imperativo, explicando o porquê e não o quê.
 - **Testes** com Vitest no domínio, cobrindo os casos de borda de
   [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md). Playwright só nos fluxos críticos.
-  `npm test` roda 332 sem banco nem rede; `npm run test:banco` roda os 471, contra a branch de
+  `npm test` roda 337 sem banco nem rede; `npm run test:banco` roda os 476, contra a branch de
   teste do Neon em `DATABASE_URL_TESTE`. **Nunca ligue `TESTE_DESTRUTIVO=1` à mão** — a suíte
   apaga todo lançamento que encontra, e o runner existe para que apontá-la para produção não
   seja possível.

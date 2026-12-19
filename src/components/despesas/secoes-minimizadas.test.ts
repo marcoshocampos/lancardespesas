@@ -7,6 +7,7 @@ import {
   serializarSecoesMinimizadas,
   valorDoCookie,
 } from './secoes-minimizadas';
+import { COOKIE_MODO_CONFERENCIA } from './modo-conferencia';
 
 describe('constantes', () => {
   it('nomeia o cookie e a secao do conjunto', () => {
@@ -67,20 +68,28 @@ describe('serializarSecoesMinimizadas', () => {
 
 describe('valorDoCookie', () => {
   it('acha o valor do cookie entre os outros', () => {
-    expect(valorDoCookie('tema=escuro; secoes-minimizadas=cm1abc.CONJUNTO; outro=1')).toBe('cm1abc.CONJUNTO');
+    expect(valorDoCookie('tema=escuro; secoes-minimizadas=cm1abc.CONJUNTO; outro=1', COOKIE_SECOES_MINIMIZADAS)).toBe(
+      'cm1abc.CONJUNTO',
+    );
   });
 
   it('acha o cookie quando e o primeiro e quando e o ultimo', () => {
-    expect(valorDoCookie('secoes-minimizadas=a; tema=claro')).toBe('a');
-    expect(valorDoCookie('tema=claro; secoes-minimizadas=a')).toBe('a');
+    expect(valorDoCookie('secoes-minimizadas=a; tema=claro', COOKIE_SECOES_MINIMIZADAS)).toBe('a');
+    expect(valorDoCookie('tema=claro; secoes-minimizadas=a', COOKIE_SECOES_MINIMIZADAS)).toBe('a');
   });
 
   it('devolve vazio quando o cookie nao existe', () => {
-    expect(valorDoCookie('')).toBe('');
-    expect(valorDoCookie('tema=escuro')).toBe('');
+    expect(valorDoCookie('', COOKIE_SECOES_MINIMIZADAS)).toBe('');
+    expect(valorDoCookie('tema=escuro', COOKIE_SECOES_MINIMIZADAS)).toBe('');
   });
 
   it('nao confunde com um cookie de nome parecido', () => {
-    expect(valorDoCookie('outras-secoes-minimizadas=x; secoes-minimizadas-2=y')).toBe('');
+    expect(valorDoCookie('outras-secoes-minimizadas=x; secoes-minimizadas-2=y', COOKIE_SECOES_MINIMIZADAS)).toBe('');
+  });
+
+  it('acha cada cookie pelo seu nome, com os dois gravados', () => {
+    const cookies = 'secoes-minimizadas=CONJUNTO; modo-conferencia=1';
+    expect(valorDoCookie(cookies, COOKIE_SECOES_MINIMIZADAS)).toBe('CONJUNTO');
+    expect(valorDoCookie(cookies, COOKIE_MODO_CONFERENCIA)).toBe('1');
   });
 });
